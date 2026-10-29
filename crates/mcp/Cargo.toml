@@ -20,4 +20,4 @@ log = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
-image = { workspace = true }
+image = { workspace = true, features = ["png", "gif", "webp"] }

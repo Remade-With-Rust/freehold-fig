@@ -1,0 +1,19 @@
+[package]
+name = "figcraft-picture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FigCraft raster pictures: PNG, GIF and WebP read and written with the Remade With Rust codecs; image stays the pixel container"
+
+[lints]
+workspace = true
+
+[dependencies]
+image = { workspace = true }
+rusty_png = { workspace = true }
+rusty_gif = { workspace = true }
+rusty_webp = { workspace = true }
+
+[dev-dependencies]
+# The reference the house codecs are checked against: image 0.25's own decoders and encoders.
+image = { workspace = true, features = ["png", "gif", "webp"] }

@@ -61,7 +61,7 @@ fn paragraph_fig(shared: Vec<(&'static str, Kv<'static>)>, local: Vec<(&'static 
     deflated.write_all(&encode::schema(&schema)).unwrap();
     let schema_chunk = deflated.finish().unwrap();
     let message = encode::message(&schema, root, &msg).unwrap();
-    let message_chunk = ruzstd::encoding::compress_to_vec(message.as_slice(), ruzstd::encoding::CompressionLevel::Fastest);
+    let message_chunk = rusty_zstd::compress_with(message.as_slice(), rusty_zstd::CompressOptions { level: 1, checksum: false }).unwrap();
     let mut bytes = b"fig-kiwi".to_vec();
     bytes.extend_from_slice(&101u32.to_le_bytes());
     for chunk in [schema_chunk, message_chunk] {
@@ -215,7 +215,7 @@ fn instance_paragraph_fig(overrides: Vec<(&'static str, Kv<'static>)>, nonfinite
         let offset = matches[0];
         message[offset..offset + nan.len()].copy_from_slice(&nan);
     }
-    let message_chunk = ruzstd::encoding::compress_to_vec(message.as_slice(), ruzstd::encoding::CompressionLevel::Fastest);
+    let message_chunk = rusty_zstd::compress_with(message.as_slice(), rusty_zstd::CompressOptions { level: 1, checksum: false }).unwrap();
     let mut bytes = b"fig-kiwi".to_vec();
     bytes.extend_from_slice(&101u32.to_le_bytes());
     for chunk in [schema_chunk, message_chunk] {

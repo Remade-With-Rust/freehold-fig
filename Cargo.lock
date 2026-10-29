@@ -1422,10 +1422,10 @@ dependencies = [
  "figcraft-collab-net",
  "figcraft-engine",
  "figcraft-format",
+ "figcraft-picture",
  "figcraft-text",
  "figcraft-ui-egui",
  "fmv-macos-events",
- "image",
  "log",
  "raw-window-handle",
  "rfd",
@@ -1547,9 +1547,10 @@ version = "0.8.0"
 dependencies = [
  "figcraft-doc",
  "figcraft-pathops",
+ "figcraft-picture",
  "flate2",
  "image",
- "ruzstd",
+ "rusty_zstd",
  "serde",
  "serde_json",
  "sha2",
@@ -1615,6 +1616,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "figcraft-picture"
+version = "0.8.0"
+dependencies = [
+ "image",
+ "rusty_gif",
+ "rusty_png",
+ "rusty_webp",
+]
+
+[[package]]
 name = "figcraft-plugin"
 version = "0.8.0"
 dependencies = [
@@ -1636,12 +1647,13 @@ dependencies = [
  "figcraft-doc",
  "figcraft-geom",
  "figcraft-pathops",
+ "figcraft-picture",
  "figcraft-text",
  "image",
  "log",
  "moxcms",
- "png",
  "rayon",
+ "rusty_png",
  "tiny-skia 0.12.0",
 ]
 
@@ -1694,7 +1706,7 @@ dependencies = [
  "figcraft-geom",
  "harfrust 0.13.3",
  "log",
- "png",
+ "rusty_png",
  "skrifa 0.47.0",
  "unicode-bidi",
  "unicode-segmentation",
@@ -1714,6 +1726,7 @@ dependencies = [
  "figcraft-geom",
  "figcraft-layout",
  "figcraft-pathops",
+ "figcraft-picture",
  "figcraft-render",
  "figcraft-text",
  "image",
@@ -3992,6 +4005,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_gif"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "393cffe2139880b3c292734369304553fcb7ebcf0621d3af43f99278fd549a29"
+dependencies = [
+ "weezl",
+]
+
+[[package]]
 name = "rusty_json_turbo"
 version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
@@ -4010,6 +4032,36 @@ version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
 
 [[package]]
+name = "rusty_png"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a05ed49d4601aea04f4e5ecbd0d04eb0e73f7c31ada849e7bf9e7b37eb23c05"
+dependencies = [
+ "bitflags 1.3.2",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
+ "simd-adler32",
+]
+
+[[package]]
+name = "rusty_webp"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e798637336691aebf746f98a1adde4067490fd85bf29271666050bfb44c33211"
+dependencies = [
+ "byteorder-lite",
+ "quick-error 2.0.1",
+]
+
+[[package]]
+name = "rusty_zstd"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "145055be9e2940b6b6ad3e5d5bcb09083db51f0112837a89658fd44ca2bf0c40"
+
+[[package]]
 name = "rustybuzz"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4026,12 +4078,6 @@ dependencies = [
  "unicode-properties",
  "unicode-script",
 ]
-
-[[package]]
-name = "ruzstd"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
 
 [[package]]
 name = "ryu"

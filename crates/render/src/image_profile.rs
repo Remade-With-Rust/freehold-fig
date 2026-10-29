@@ -7,7 +7,7 @@
 use std::io::Cursor;
 
 use figcraft_color::ColorProfile;
-use image::{DynamicImage, ImageDecoder, ImageFormat, RgbaImage};
+use image::{DynamicImage, ImageFormat, RgbaImage};
 use moxcms::{Chromaticity, ColorPrimaries, DataColorSpace, Layout, ParsingOptions, ProfileText, ToneReprCurve, TransformOptions, XyY};
 
 /// The most bytes an embedded profile may have; bigger ones are ignored.
@@ -32,26 +32,21 @@ impl Source {
 
     /// The colour space of encoded image `bytes` (reads the headers only).
     pub fn of(bytes: &[u8]) -> Source {
-        image::ImageReader::new(Cursor::new(bytes))
-            .with_guessed_format()
-            .ok()
-            .and_then(|r| r.into_decoder().ok())
-            .map(|mut dec| Source::read(bytes, &mut dec))
-            .unwrap_or_default()
+        Source::read(bytes, figcraft_picture::icc_profile(bytes))
     }
 
-    /// The colour space `dec`, a decoder of `bytes`, says the image is in.
+    /// The colour space image `bytes` is in, given the ICC profile its decoder found in it.
     /// shortcut: GIF and BMP profiles and a PNG `cICP` without `iCCP` are ignored (taken as sRGB);
     /// read them if such files turn up.
-    pub(crate) fn read(bytes: &[u8], dec: &mut impl ImageDecoder) -> Source {
-        let format = image::guess_format(bytes).ok();
+    pub(crate) fn read(bytes: &[u8], icc: Option<Vec<u8>>) -> Source {
+        let format = figcraft_picture::format(bytes);
         if !matches!(format, Some(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::WebP | ImageFormat::Tiff)) {
             return Source::default();
         }
-        match dec.icc_profile() {
-            Ok(Some(icc)) => from_icc(&icc),
-            _ if format == Some(ImageFormat::Png) => png_chunks(bytes),
-            _ => Source::default(),
+        match icc {
+            Some(icc) => from_icc(&icc),
+            None if format == Some(ImageFormat::Png) => png_chunks(bytes),
+            None => Source::default(),
         }
     }
 
@@ -121,7 +116,7 @@ const SRGB_CHRM: [(f32, f32); 4] = [(0.3127, 0.3290), (0.64, 0.33), (0.30, 0.60)
 
 /// A PNG's `sRGB` chunk, or its `gAMA` chunk with `cHRM` primaries (sRGB's when missing or invalid).
 fn png_chunks(bytes: &[u8]) -> Source {
-    let Ok(reader) = png::Decoder::new(Cursor::new(bytes)).read_info() else { return Source::default() };
+    let Ok(reader) = rusty_png::Decoder::new(Cursor::new(bytes)).read_info() else { return Source::default() };
     let info = reader.info();
     if info.srgb.is_some() {
         return Source::srgb();
@@ -129,7 +124,7 @@ fn png_chunks(bytes: &[u8]) -> Source {
     let Some(gamma) = info.gama_chunk.map(|g| g.into_value()).filter(|g| g.is_finite() && (0.1..=10.0).contains(g)) else {
         return Source::default();
     };
-    let xy = |(x, y): (png::ScaledFloat, png::ScaledFloat)| Chromaticity::new(x.into_value(), y.into_value());
+    let xy = |(x, y): (rusty_png::ScaledFloat, rusty_png::ScaledFloat)| Chromaticity::new(x.into_value(), y.into_value());
     let chrm = info
         .chrm_chunk
         .map(|c| [xy(c.white), xy(c.red), xy(c.green), xy(c.blue)])

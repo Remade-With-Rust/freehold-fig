@@ -345,9 +345,7 @@ fn write_encoded(
 
 /// Encode as PNG, with an `iCCP` chunk when `icc` is given.
 fn png_with(p: &Pixmap, icc: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
-    let mut out = Vec::new();
-    write_encoded(image::codecs::png::PngEncoder::new(&mut out), &to_rgba8(p), p, image::ExtendedColorType::Rgba8, icc)?;
-    Ok(out)
+    figcraft_picture::png_bytes(p.width(), p.height(), image::ExtendedColorType::Rgba8, &to_rgba8(p), icc.as_deref()).map_err(|e| e.to_string())
 }
 
 /// Encode as JPEG over `background` (JPEG has no alpha), with an ICC profile when given.
@@ -371,9 +369,7 @@ fn jpeg_with(p: &Pixmap, background: Color, quality: u8, icc: Option<Vec<u8>>) -
 
 /// Encode as lossless WebP, with an ICC profile when given.
 fn webp_with(p: &Pixmap, icc: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
-    let mut out = Vec::new();
-    write_encoded(image::codecs::webp::WebPEncoder::new_lossless(&mut out), &to_rgba8(p), p, image::ExtendedColorType::Rgba8, icc)?;
-    Ok(out)
+    figcraft_picture::webp_bytes(p.width(), p.height(), image::ExtendedColorType::Rgba8, &to_rgba8(p), icc.as_deref()).map_err(|e| e.to_string())
 }
 
 /// Encode as PNG (untagged).

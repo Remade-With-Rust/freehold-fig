@@ -363,7 +363,9 @@ pub(super) fn canvas(schema: &Schema, msg: &Kv) -> Vec<u8> {
     let mut z = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
     z.write_all(&encode::schema(schema)).unwrap();
     let schema_chunk = z.finish().unwrap();
-    let msg_chunk = ruzstd::encoding::compress_to_vec(&encode::message(schema, root, msg).unwrap()[..], ruzstd::encoding::CompressionLevel::Fastest);
+    let msg_chunk =
+        rusty_zstd::compress_with(&encode::message(schema, root, msg).unwrap()[..], rusty_zstd::CompressOptions { level: 1, checksum: false })
+            .unwrap();
     let mut out = b"fig-kiwi".to_vec();
     out.extend_from_slice(&101u32.to_le_bytes());
     for c in [schema_chunk, msg_chunk] {

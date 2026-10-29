@@ -14,12 +14,18 @@ figcraft-color = { workspace = true }
 figcraft-doc = { workspace = true }
 figcraft-text = { workspace = true }
 figcraft-pathops = { workspace = true }
+figcraft-picture = { workspace = true }
 tiny-skia = { workspace = true }
 image = { workspace = true }
 moxcms = { workspace = true }
-png = { workspace = true }
+# PNG colour chunks (sRGB, gAMA, cHRM) of placed images.
+rusty_png = { workspace = true }
 crc32fast = { workspace = true }
 log = { workspace = true }
+
+[dev-dependencies]
+# Test fixtures written with image's own PNG, GIF and WebP codecs.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rayon = "1"

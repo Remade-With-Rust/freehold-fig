@@ -18,6 +18,7 @@ figcraft-render = { workspace = true }
 figcraft-pathops = { workspace = true }
 figcraft-engine = { workspace = true }
 figcraft-format = { workspace = true }
+figcraft-picture = { workspace = true }
 egui = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -33,3 +34,5 @@ toml = "1"
 
 [dev-dependencies]
 wat = { workspace = true }
+# Test fixtures written with image's own PNG, GIF and WebP codecs.
+image = { workspace = true, features = ["png", "gif", "webp"] }

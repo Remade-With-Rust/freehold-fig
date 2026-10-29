@@ -11,10 +11,15 @@ workspace = true
 [dependencies]
 figcraft-doc = { workspace = true }
 figcraft-pathops = { workspace = true }
+figcraft-picture = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 zip = { workspace = true }
 flate2 = { workspace = true }
-ruzstd = { workspace = true }
+rusty_zstd = { workspace = true }
 sha2 = { workspace = true }
 image = { workspace = true }
+
+[dev-dependencies]
+# Test fixtures written with image's own PNG, GIF and WebP codecs.
+image = { workspace = true, features = ["png", "gif", "webp"] }

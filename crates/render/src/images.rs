@@ -98,19 +98,13 @@ fn decode_in(bytes: &[u8], target: ColorProfile) -> Option<(Pixmap, bool)> {
 /// [`decode_in`] for images at most `max_side` wide and tall whose decoded pixels take at most
 /// `max_bytes`; larger ones are refused from their header, before any pixels are decoded.
 pub(crate) fn decode_within(bytes: &[u8], target: ColorProfile, max_side: u32, max_bytes: u64) -> Option<(Pixmap, bool)> {
-    use image::ImageDecoder;
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(max_side);
     limits.max_image_height = Some(max_side);
+    // Also refuses pictures whose decoded pixels would take more, from their header.
     limits.max_alloc = Some(max_bytes);
-    reader.limits(limits);
-    let mut dec = reader.into_decoder().ok()?;
-    if dec.total_bytes() > max_bytes {
-        return None;
-    }
-    let source = crate::image_profile::Source::read(bytes, &mut dec);
-    let img = image::DynamicImage::from_decoder(dec).ok()?;
+    let (img, icc) = figcraft_picture::decode_with_icc(bytes, &limits).ok()?;
+    let source = crate::image_profile::Source::read(bytes, icc);
     match source.convert(&img, target) {
         Some(rgba) => Some((premultiplied(&rgba)?, false)),
         None => Some((premultiplied(&img.to_rgba8())?, true)),
@@ -229,22 +223,20 @@ pub fn frame_secs(numer: u32, denom: u32) -> f64 {
 /// big for one frame within [`MAX_ANIMATION_BYTES`]. A damaged frame ends the animation there.
 /// shortcut: GIFs always loop (their repeat count is ignored); read it if a one-shot GIF matters.
 pub fn decode_frames(bytes: &[u8]) -> Option<Vec<(Pixmap, f64)>> {
-    use image::{AnimationDecoder, ImageDecoder};
-    if image::guess_format(bytes).ok()? != image::ImageFormat::Gif {
+    if figcraft_picture::format(bytes)? != image::ImageFormat::Gif {
         return None;
     }
-    let dec = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(bytes)).ok()?;
-    let (w, h) = dec.dimensions();
+    let frames = figcraft_picture::gif_frames(bytes).ok()?;
+    let (w, h) = frames.dimensions();
     let frame_bytes = u64::from(w) * u64::from(h) * 4;
     if frame_bytes == 0 || w > MAX_SIDE || h > MAX_SIDE {
         return None;
     }
     let most = (MAX_ANIMATION_BYTES / frame_bytes).min(MAX_FRAMES as u64) as usize;
     let mut out = Vec::new();
-    for f in dec.into_frames().take(most) {
-        let Ok(f) = f else { break };
-        let (n, d) = f.delay().numer_denom_ms();
-        out.push((premultiplied(f.buffer())?, frame_secs(n, d)));
+    for f in frames.take(most) {
+        let Ok((rgba, ms)) = f else { break };
+        out.push((premultiplied(&rgba)?, frame_secs(ms, 1)));
     }
     (out.len() > 1).then_some(out)
 }
@@ -363,8 +355,7 @@ pub fn apply_filters(p: &mut Pixmap, f: &ImageFilters) {
 
 /// Read an image's pixel size without keeping the decode.
 pub fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
-    let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
-    reader.into_dimensions().ok()
+    figcraft_picture::dimensions(bytes).ok()
 }
 
 /// `pm` with a transparent 1-pixel border.

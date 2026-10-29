@@ -87,9 +87,7 @@ pub fn paste(app: &mut FigApp, event_text: Option<&str>, at: Option<(f64, f64)>)
 fn clipboard_png(app: &mut FigApp) -> Option<(Vec<u8>, u32, u32)> {
     let (w, h, rgba) = app.services.clipboard_get_image()?;
     let img = image::RgbaImage::from_raw(w, h, rgba)?;
-    let mut out = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut out, image::ImageFormat::Png).ok()?;
-    Some((out.into_inner(), w, h))
+    Some((figcraft_picture::rgba_png(&img).ok()?, w, h))
 }
 
 /// The Actions palette's tab.

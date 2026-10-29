@@ -241,9 +241,11 @@ fn inflate(data: &[u8]) -> Result<Vec<u8>, FormatError> {
         (out.len() as u64 <= MAX_CHUNK).then_some(out)
     }
     if data.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]) {
-        let mut src = data;
-        let dec = ruzstd::decoding::StreamingDecoder::new(&mut src).map_err(|e| corrupt(format!("zstd: {e}")))?;
-        return capped(dec).ok_or_else(|| corrupt("damaged or oversized zstd chunk"));
+        // The first frame only (anything after it is ignored), its checksum not verified, as before.
+        let n = rusty_zstd::find_frame_compressed_size(data).map_err(|e| corrupt(format!("zstd: {e}")))?;
+        let opts = rusty_zstd::DecompressOptions { force_ignore_checksum: true, ..Default::default() };
+        let cap = usize::try_from(MAX_CHUNK).unwrap_or(usize::MAX);
+        return rusty_zstd::decompress_with_limit(data.get(..n).unwrap_or(data), opts, cap).map_err(|_| corrupt("damaged or oversized zstd chunk"));
     }
     capped(flate2::read::DeflateDecoder::new(data))
         .or_else(|| capped(flate2::read::ZlibDecoder::new(data)))

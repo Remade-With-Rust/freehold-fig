@@ -36,13 +36,11 @@ pub fn thumbnail_png<R: Read + Seek>(archive: R) -> Option<Vec<u8>> {
 /// Decode a picture (PNG, JPEG, WebP, GIF, BMP or TIFF) no larger than [`MAX_THUMBNAIL_SIDE`] on
 /// either side, scaled down to at most `fit` pixels on its longer side (never up).
 pub fn decode_thumbnail(bytes: &[u8], fit: u32) -> Option<Thumbnail> {
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_THUMBNAIL_SIDE);
     limits.max_image_height = Some(MAX_THUMBNAIL_SIDE);
     limits.max_alloc = Some(MAX_DECODE_ALLOC);
-    reader.limits(limits);
-    let mut picture = reader.decode().ok()?;
+    let mut picture = figcraft_picture::decode(bytes, &limits).ok()?;
     let fit = fit.clamp(1, MAX_THUMBNAIL_SIDE);
     if picture.width() > fit || picture.height() > fit {
         picture = picture.thumbnail(fit, fit);

@@ -202,9 +202,7 @@ fn shot_reply(img: &egui::ColorImage, path: Option<&str>) -> Result<Value, Strin
         rgba.extend_from_slice(&p.to_srgba_unmultiplied());
     }
     let buf = image::RgbaImage::from_raw(w as u32, h as u32, rgba).ok_or("bad screenshot buffer")?;
-    let mut png = std::io::Cursor::new(Vec::new());
-    buf.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    let png = png.into_inner();
+    let png = figcraft_picture::rgba_png(&buf).map_err(|e| e.to_string())?;
     match path {
         Some(path) => {
             figcraft_engine::file_access::write(path, &png).map_err(|e| e.to_string())?;

@@ -1359,7 +1359,5 @@ const PLACEHOLDER_SIDE: u32 = 64;
 /// A light-grey PNG standing in for image fills whose bytes aren't available.
 fn placeholder_png() -> Option<Vec<u8>> {
     let img = image::RgbaImage::from_pixel(PLACEHOLDER_SIDE, PLACEHOLDER_SIDE, image::Rgba([0xD9, 0xD9, 0xD9, 0xFF]));
-    let mut out = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
-    Some(out)
+    figcraft_picture::rgba_png(&img).ok()
 }
