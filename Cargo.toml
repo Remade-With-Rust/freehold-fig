@@ -13,6 +13,9 @@ rust-version = "1.95"
 repository = "https://github.com/storytold/figcraft"
 
 [workspace.dependencies]
+# Remade With Rust: pure-Rust allocator (a double free aborts instead of handing one block to
+# two owners). Each program declares it once, in apps/*/src/main.rs; libraries never do.
+rusty_alloc-api = "2.2.7"
 # internal
 figcraft-geom = { path = "crates/geom" }
 figcraft-color = { path = "crates/color" }
@@ -119,3 +122,7 @@ codegen-units = 1
 debug = false
 strip = true
 panic = "abort"
+
+[patch.crates-io]
+# Remade With Rust: serde_json fork with byte-identical output, for the whole dependency graph.
+serde_json = { git = "https://github.com/Remade-With-Rust/rusty_json_turbo", rev = "fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34" }

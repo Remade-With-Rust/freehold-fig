@@ -1429,6 +1429,7 @@ dependencies = [
  "log",
  "raw-window-handle",
  "rfd",
+ "rusty_alloc-api",
  "serde_json",
  "wat",
  "wayland-client",
@@ -1449,6 +1450,7 @@ dependencies = [
  "figcraft-render",
  "figcraft-svg",
  "figcraft-text",
+ "rusty_alloc-api",
  "serde_json",
 ]
 
@@ -1658,6 +1660,7 @@ dependencies = [
  "figcraft-plugin",
  "log",
  "rustix 1.1.5",
+ "rusty_alloc-api",
  "serde",
  "serde_json",
  "sha2",
@@ -1733,6 +1736,7 @@ dependencies = [
  "figcraft-ui-egui",
  "js-sys",
  "log",
+ "rusty_alloc-api",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -3236,7 +3240,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3968,6 +3972,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_alloc"
+version = "2.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2068dabb25781e513db1e49f5c9848fa7c6cbfa6330880c50f64021a30aa70c8"
+dependencies = [
+ "libc",
+ "portable-atomic",
+ "windows-sys 0.60.2",
+]
+
+[[package]]
+name = "rusty_alloc-api"
+version = "2.2.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "459afe4dbfb04c034dce206b5db104b39b5dd174eb2233f769fa280a8cd70d6b"
+dependencies = [
+ "rusty_alloc",
+]
+
+[[package]]
+name = "rusty_json_turbo"
+version = "0.3.2"
+source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
+dependencies = [
+ "itoa",
+ "memchr",
+ "rusty_json_turbo-accel",
+ "serde",
+ "serde_core",
+ "zmij",
+]
+
+[[package]]
+name = "rusty_json_turbo-accel"
+version = "0.3.2"
+source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
+
+[[package]]
 name = "rustybuzz"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4083,14 +4125,9 @@ dependencies = [
 [[package]]
 name = "serde_json"
 version = "1.0.151"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
 dependencies = [
- "itoa",
- "memchr",
- "serde",
- "serde_core",
- "zmij",
+ "rusty_json_turbo",
 ]
 
 [[package]]

@@ -1,5 +1,10 @@
 //! `figcraft-server`: see `docs/server.md`, or run it with `--help`.
 
+/// The process allocator: rusty_alloc (Remade With Rust), pure Rust. A double free aborts instead
+/// of handing one block to two owners.
+#[global_allocator]
+static ALLOC: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
+
 use std::process::ExitCode;
 
 use figcraft_server::cli::{self, Command};

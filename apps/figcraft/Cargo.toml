@@ -11,6 +11,7 @@ default-run = "figcraft"
 workspace = true
 
 [dependencies]
+rusty_alloc-api = { workspace = true }
 figcraft-engine = { workspace = true }
 figcraft-ui-egui = { workspace = true }
 figcraft-collab-net = { workspace = true }

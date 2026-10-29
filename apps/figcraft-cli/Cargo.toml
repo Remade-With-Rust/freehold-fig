@@ -14,6 +14,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+rusty_alloc-api = { workspace = true }
 figcraft-engine = { workspace = true }
 figcraft-doc = { workspace = true }
 figcraft-render = { workspace = true }
