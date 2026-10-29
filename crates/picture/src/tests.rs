@@ -239,3 +239,85 @@ fn other_formats_go_to_image() {
     let png = rgba_png(&rgba(3, 2)).unwrap();
     same(&image::load_from_memory(&png).unwrap(), &DynamicImage::ImageRgba8(rgba(3, 2)));
 }
+
+/// `image`'s own JPEG of `img` (4:4:4 at quality 90), with `icc` when given.
+fn image_jpeg(img: &DynamicImage, icc: Option<Vec<u8>>) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
+    if let Some(icc) = icc {
+        enc.set_icc_profile(icc).unwrap();
+    }
+    enc.write_image(img.as_bytes(), img.width(), img.height(), img.color().into()).unwrap();
+    out
+}
+
+/// The largest difference between two pictures' samples (same size and type).
+fn max_diff(a: &DynamicImage, b: &DynamicImage) -> u8 {
+    assert_eq!((a.color(), a.width(), a.height()), (b.color(), b.width(), b.height()));
+    a.as_bytes().iter().zip(b.as_bytes()).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0)
+}
+
+#[test]
+fn jpeg_decodes_within_a_few_levels_of_image() {
+    let rgb = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(67, 45)).to_rgb8());
+    for img in [rgb.clone(), DynamicImage::ImageLuma8(rgb.to_luma8())] {
+        let jpg = image_jpeg(&img, None);
+        let (got, want) = (load(&jpg).unwrap(), image::load_from_memory(&jpg).unwrap());
+        assert!(max_diff(&got, &want) <= 3, "{:?}", img.color());
+        assert_eq!(dimensions(&jpg).unwrap(), (67, 45));
+    }
+}
+
+#[test]
+fn jpeg_profiles_and_cut_files() {
+    let icc: Vec<u8> = (0..70_000u32).map(|i| (i * 13 % 253) as u8).collect();
+    let img = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(40, 24)).to_rgb8());
+    let jpg = image_jpeg(&img, Some(icc.clone()));
+    assert_eq!(icc_profile(&jpg).as_deref(), Some(icc.as_slice()));
+    assert_eq!(decode_with_icc(&jpg, &Limits::default()).unwrap().1.as_deref(), Some(icc.as_slice()));
+    // Without its end-of-image marker it still opens, with the same pixels.
+    let whole = load(&jpg).unwrap();
+    same(&load(&jpg[..jpg.len() - 2]).unwrap(), &whole);
+    // Cut mid-scan it opens at full size, as it did with image.
+    let sos = jpg.windows(2).position(|w| w == [0xFF, 0xDA]).unwrap();
+    let cut = &jpg[..sos + (jpg.len() - sos) / 2];
+    assert!(image::load_from_memory(cut).is_ok());
+    let half = load(cut).unwrap();
+    assert_eq!((half.width(), half.height()), (40, 24));
+}
+
+#[test]
+fn damaged_jpeg_data_falls_back_to_image() {
+    let img = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(64, 64)).to_rgb8());
+    let jpg = image_jpeg(&img, None);
+    // Runs of all-ones codes (stuffed FF 00) in the entropy-coded data: Huffman codes no table has.
+    let sos = jpg.windows(2).position(|w| w == [0xFF, 0xDA]).unwrap();
+    let mut fell_back = 0;
+    for at in (sos + 20..jpg.len() - 12).step_by(11) {
+        let mut bad = jpg.clone();
+        bad[at..at + 8].copy_from_slice(&[0xFF, 0, 0xFF, 0, 0xFF, 0, 0xFF, 0]);
+        let refused = matches!(rusty_jpeg::decode::Decoder::new(bad.as_slice()).decode(), Err(rusty_jpeg::decode::Error::Format(m)) if m == "failed to decode huffman code");
+        if refused && let Ok(theirs) = image::load_from_memory(&bad) {
+            // What opens is image's own reading of the file.
+            same(&load(&bad).unwrap(), &theirs);
+            fell_back += 1;
+        }
+    }
+    assert!(fell_back > 10, "only {fell_back} damaged files took the fallback");
+}
+
+#[test]
+fn jpeg_is_written_like_image_wrote_it() {
+    let icc: Vec<u8> = (0..900u32).map(|i| (i % 251) as u8).collect();
+    let img = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(48, 32)).to_rgb8());
+    let ours = jpeg_bytes(48, 32, ExtendedColorType::Rgb8, img.as_bytes(), 90, Some(&icc)).unwrap();
+    let theirs = image_jpeg(&img, None);
+    let (a, b) = (image::load_from_memory(&ours).unwrap(), image::load_from_memory(&theirs).unwrap());
+    assert!(max_diff(&a, &b) <= 12, "a different encoder, but the same picture");
+    let mut dec = image::codecs::jpeg::JpegDecoder::new(Cursor::new(&ours)).unwrap();
+    assert_eq!(image::ImageDecoder::icc_profile(&mut dec).unwrap().as_deref(), Some(icc.as_slice()));
+    let grey = DynamicImage::ImageLuma8(img.to_luma8());
+    let g = jpeg_bytes(48, 32, ExtendedColorType::L8, grey.as_bytes(), 90, None).unwrap();
+    assert_eq!(load(&g).unwrap().color(), ColorType::L8);
+    assert!(jpeg_bytes(48, 32, ExtendedColorType::Rgba8, &[0; 48 * 32 * 4], 90, None).is_err());
+}

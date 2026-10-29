@@ -329,20 +329,6 @@ pub fn to_srgb(pix: &mut Pixmap, profile: ColorProfile) {
     profile.conversion_to(ColorProfile::Srgb).apply_pixels(pix.data_mut());
 }
 
-/// Write `pixels` with `enc`, embedding `icc` when given.
-fn write_encoded(
-    mut enc: impl image::ImageEncoder,
-    pixels: &[u8],
-    p: &Pixmap,
-    kind: image::ExtendedColorType,
-    icc: Option<Vec<u8>>,
-) -> Result<(), String> {
-    if let Some(icc) = icc {
-        enc.set_icc_profile(icc).map_err(|e| e.to_string())?;
-    }
-    enc.write_image(pixels, p.width(), p.height(), kind).map_err(|e| e.to_string())
-}
-
 /// Encode as PNG, with an `iCCP` chunk when `icc` is given.
 fn png_with(p: &Pixmap, icc: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
     figcraft_picture::png_bytes(p.width(), p.height(), image::ExtendedColorType::Rgba8, &to_rgba8(p), icc.as_deref()).map_err(|e| e.to_string())
@@ -361,10 +347,7 @@ fn jpeg_with(p: &Pixmap, background: Color, quality: u8, icc: Option<Vec<u8>>) -
             rgb.push(((s * a + b * (255 - a) + 127) / 255) as u8);
         }
     }
-    let mut out = Vec::new();
-    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality.clamp(1, 100));
-    write_encoded(enc, &rgb, p, image::ExtendedColorType::Rgb8, icc)?;
-    Ok(out)
+    figcraft_picture::jpeg_bytes(p.width(), p.height(), image::ExtendedColorType::Rgb8, &rgb, quality, icc.as_deref()).map_err(|e| e.to_string())
 }
 
 /// Encode as lossless WebP, with an ICC profile when given.

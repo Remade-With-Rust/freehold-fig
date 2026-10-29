@@ -21,6 +21,9 @@ Rust crate dependencies keep their own licenses (MIT, Apache-2.0, BSD, ISC, Zlib
 default fonts, CDLA-Permissive-2.0 for the root certificate list webpki-roots compiles in, and
 similar permissive licenses); see each crate's metadata.
 
+JPEG pictures are read and written with rusty_jpeg (Remade With Rust; (MIT OR Apache-2.0) AND
+IJG). This software is based in part on the work of the Independent JPEG Group.
+
 Linux Wayland window decorations
 -------------------------------
 sctk-adwaita 0.10.1 (https://github.com/PolyMeilex/sctk-adwaita,
