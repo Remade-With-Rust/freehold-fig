@@ -7,7 +7,7 @@ use crate::Session;
 use crate::components::tests::ex;
 use crate::plugins_tests::{OnRefusal, install, manifest, script};
 
-const SECRET: &str = "/home/someone/private/clients/acme.figcraft";
+const SECRET: &str = "/home/someone/private/clients/acme.free-fig";
 
 fn two_files() -> Session {
     let mut s = Session::new();

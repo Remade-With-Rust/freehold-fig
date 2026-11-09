@@ -66,7 +66,7 @@ pub(super) fn stroke(o: &mut Obj, v: &View) {
     // A layer written as the outline of its stroke keeps what it was as plugin data
     // (`outlinedStroke`, our extension of the file JSON).
     let (id, key) = crate::fig::export::STASH;
-    let kept = v.list("pluginData").iter().find(|p| p.get("pluginID").and_then(Kv::str) == Some(id) && p.get("key").and_then(Kv::str) == Some(key));
+    let kept = v.list("pluginData").iter().find(|p| (p.get("pluginID").and_then(Kv::str) == Some(id) || p.get("pluginID").and_then(Kv::str) == Some(crate::fig::export::OLD_STASH_ID)) && p.get("key").and_then(Kv::str) == Some(key));
     if let Some(original) = kept.and_then(|p| p.get("value")).and_then(Kv::str).and_then(|s| serde_json::from_str::<Value>(s).ok()) {
         o.insert("outlinedStroke".into(), original);
     }

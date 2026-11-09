@@ -1,0 +1,5 @@
+# Written by brandkit. These four are all in zip's extract functions, which this tool never calls: it
+# reads entries into memory. `brandkit check` fails if that changes. Remove these when upstream moves
+# to zip 9.
+[advisories]
+ignore = ["RUSTSEC-2026-0367", "RUSTSEC-2026-0368", "RUSTSEC-2026-0369", "RUSTSEC-2026-0429"]

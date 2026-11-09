@@ -11,7 +11,7 @@ use super::{
 /// online sharing stays off until the user enters a server in Preferences.
 pub const DEFAULT_SERVER: &str = match option_env!("FIGCRAFT_DEFAULT_SERVER") {
     Some(server) => server,
-    None => "wss://collab.craftapps.dev/",
+    None => "",
 };
 
 /// Most selected ids one presence update carries (the rest aren't shown to others).
@@ -236,7 +236,7 @@ pub fn join_target(server: &str, typed: &str) -> std::result::Result<String, Str
     match code::parse(typed)? {
         Code::Local(local) => Ok(local.link()),
         Code::Online(_) if server.trim().is_empty() => Err(format!("that is an online join code, and {ONLINE_OFF}")),
-        Code::Online(code) => Ok(format!("figcraft://join?server={}&code={code}", server.trim())),
+        Code::Online(code) => Ok(format!("freehold-fig://join?server={}&code={code}", server.trim())),
     }
 }
 

@@ -53,7 +53,7 @@ pub enum Lookup {
 /// Longest link accepted (anything longer isn't one of ours).
 const MAX_LINK: usize = 2048;
 
-const NOT: &str = "that's not a live session invite: expected figcraft://join?host=…&file=…&token=… or ws://host:port/?file=…&token=…";
+const NOT: &str = "that's not a live session invite: expected freehold-fig://join?host=…&file=…&token=… or ws://host:port/?file=…&token=…";
 
 impl Endpoint {
     /// A plain `ws://host/` endpoint.
@@ -129,9 +129,9 @@ impl Invite {
     /// The `figcraft://join?…` link.
     pub fn link(&self) -> String {
         if self.server.is_plain() {
-            format!("figcraft://join?host={}&file={}&token={}", self.server.host, self.file, self.token)
+            format!("freehold-fig://join?host={}&file={}&token={}", self.server.host, self.file, self.token)
         } else {
-            format!("figcraft://join?server={}&file={}&token={}", self.server.url(), self.file, self.token)
+            format!("freehold-fig://join?server={}&file={}&token={}", self.server.url(), self.file, self.token)
         }
     }
 
@@ -139,9 +139,9 @@ impl Invite {
     /// token: the server gives the team link to whoever asks).
     pub fn team_link(&self) -> String {
         if self.server.is_plain() {
-            format!("figcraft://join?host={}&file={}&team=1", self.server.host, self.file)
+            format!("freehold-fig://join?host={}&file={}&team=1", self.server.host, self.file)
         } else {
-            format!("figcraft://join?server={}&file={}&team=1", self.server.url(), self.file)
+            format!("freehold-fig://join?server={}&file={}&team=1", self.server.url(), self.file)
         }
     }
 
@@ -178,7 +178,7 @@ impl Invite {
             return Err(NOT.into());
         }
         let (scheme, rest) = link.split_once("://").ok_or(NOT)?;
-        let (server, query) = if scheme.eq_ignore_ascii_case("figcraft") {
+        let (server, query) = if scheme.eq_ignore_ascii_case("freehold-fig") || scheme.eq_ignore_ascii_case("figcraft") {
             let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
             if !path.trim_end_matches('/').eq_ignore_ascii_case("join") {
                 return Err(NOT.into());
@@ -280,4 +280,19 @@ fn percent_decode(s: &str) -> Option<String> {
         }
     }
     String::from_utf8(out).ok()
+}
+
+#[cfg(test)]
+mod freehold_tests {
+    use super::Invite;
+
+    #[test]
+    fn invites_are_written_new_and_old_links_still_read() {
+        let token = "AbCdEfGhIjKlMnOpQrStUv";
+        let i = Invite::new("192.168.1.20:47900", "0123456789abcdef", token);
+        assert!(i.link().starts_with("freehold-fig://join?"), "{}", i.link());
+        let old = format!("{}join?host=192.168.1.20:47900&file=0123456789abcdef&token={token}", concat!("fig", "craft://"));
+        assert_eq!(Invite::parse(&old), Ok(i.clone()), "an invite the old app made still joins");
+        assert_eq!(Invite::parse(&i.link()), Ok(i));
+    }
 }

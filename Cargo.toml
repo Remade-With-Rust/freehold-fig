@@ -10,7 +10,7 @@ version = "0.16.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-repository = "https://github.com/storytold/figcraft"
+repository = "https://mata.network/help"
 
 [workspace.dependencies]
 # Remade With Rust: pure-Rust allocator (a double free aborts instead of handing one block to
@@ -42,7 +42,7 @@ figcraft-picture = { path = "crates/picture" }
 # Which paths stored in a document may be followed (craft-libs).
 craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "e11f9d9aebea5f6b8e74643c1ea1ed172ba5f545" }
 # Who draws the window frame on Linux — the compositor or the app — so every Craft app shows the
-# same native titlebar per desktop (craft-libs). FigCraft only reads the probe result and maps it
+# same native titlebar per desktop (craft-libs). Freehold Fig only reads the probe result and maps it
 # to its own `TitleBar`, so it does not enable craft-window's optional `egui` helpers (which would
 # pull a second egui family version).
 craft-window = { git = "https://github.com/storytold/craft-libs", rev = "e11f9d9aebea5f6b8e74643c1ea1ed172ba5f545" }
@@ -145,7 +145,7 @@ dbg_macro = "warn"
 # Style lints from newer toolchains that fight index-heavy pixel code.
 needless_range_loop = "allow"
 chunks_exact_to_as_chunks = "allow"
-# FigCraft never crashes: shipped code returns `Result`/`Option` instead of panicking (see
+# Freehold Fig never crashes: shipped code returns `Result`/`Option` instead of panicking (see
 # AGENTS.md › Never crash). Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"
@@ -201,7 +201,17 @@ winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457
 
 # craft-libs' vendored krilla 0.8.2: decoded PNGs are capped at 1 GiB and reserved fallibly, and a
 # panic while drawing unwinds without aborting.
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "e11f9d9aebea5f6b8e74643c1ea1ed172ba5f545" }
+krilla = { path = "../craft-libs/vendor/krilla" }
 
 # Remade With Rust: serde_json fork with byte-identical output, for the whole dependency graph.
 serde_json = { git = "https://github.com/Remade-With-Rust/rusty_json_turbo", rev = "fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34" }
+
+[patch."https://github.com/storytold/craft-libs"]
+craft-update = { path = "../craft-libs/crates/update" }
+craft-docpath = { path = "../craft-libs/crates/docpath" }
+craft-window = { path = "../craft-libs/crates/window" }
+craft-font-store = { path = "../craft-libs/crates/font-store" }
+craft-font-catalog = { path = "../craft-libs/crates/font-catalog" }
+craft-ui = { path = "../craft-libs/crates/ui" }
+craft-menu = { path = "../craft-libs/crates/menu" }
+craft-settings = { path = "../craft-libs/crates/settings" }

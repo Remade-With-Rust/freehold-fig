@@ -90,7 +90,9 @@ impl FileSnapshot {
         let path = self.path.as_deref().ok_or(EngineError::NoDocument)?;
         refuse_dropping_images(ds, path)?;
         refuse_overwriting_changes(ds, path)?;
-        write(path, bytes)?;
+        let target = figcraft_format::save_path_for(path);
+        write(&target, bytes)?;
+        ds.path = Some(target);
         ds.note_on_disk();
         // The history or branches may have changed since: then they still count as unsaved.
         if ds.revision == self.revision {
@@ -106,7 +108,7 @@ impl FileSnapshot {
 fn refuse_dropping_images(ds: &DocState, path: &str) -> Result<()> {
     match ds.images_lost_saving_to(path) {
         Some(count) => Err(EngineError::Other(format!(
-            "{} wasn't saved: {count} of its images weren't loaded (together they pass what FigCraft reads from one file), and saving over it would delete them. Save it under another name; this file keeps them.",
+            "{} wasn't saved: {count} of its images weren't loaded (together they pass what Freehold Fig reads from one file), and saving over it would delete them. Save it under another name; this file keeps them.",
             file_stem(path)
         ))),
         None => Ok(()),
@@ -117,7 +119,7 @@ fn refuse_dropping_images(ds: &DocState, path: &str) -> Result<()> {
 fn refuse_overwriting_changes(ds: &DocState, path: &str) -> Result<()> {
     match (&ds.on_disk, crate::library::stat(path)) {
         (Some(was), Ok(now)) if now != *was => Err(EngineError::Other(format!(
-            "{} wasn't saved: the file changed on disk since it was opened or saved here (another app or figcraft-cli wrote to it), and saving would replace those changes. Revert to saved to load them, or Save as to keep this version as well.",
+            "{} wasn't saved: the file changed on disk since it was opened or saved here (another app or freehold-fig-cli wrote to it), and saving would replace those changes. Revert to saved to load them, or Save as to keep this version as well.",
             file_stem(path)
         ))),
         _ => Ok(()),
@@ -180,7 +182,7 @@ fn save_to(s: &mut Session, path: Option<String>) -> Result<Value> {
     let bytes = snapshot.encode()?;
     let Some(path) = path else {
         // The download can still be refused: the caller marks the file saved once it was delivered.
-        let name = format!("{}.figcraft", ds.doc.name);
+        let name = format!("{}.free-fig", ds.doc.name);
         return Ok(json!({"name": name, "bytes": bytes.len(), "data": base64::engine::general_purpose::STANDARD.encode(&bytes)}));
     };
     write(&path, &bytes)?;
@@ -215,6 +217,7 @@ pub(super) fn save(s: &mut Session, p: &Value) -> Result<Value> {
             Err(EngineError::Disabled("file.save".into(), "the saved path ends in .fig: choose Save as or pass `path`".into()))
         }
         Some(path) => {
+            let path = figcraft_format::save_path_for(&path);
             if p.get("overwrite").and_then(Value::as_bool) != Some(true) {
                 refuse_overwriting_changes(ds, &path)?;
             }
@@ -231,7 +234,7 @@ pub(super) fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
     match string(p, "path") {
         Some(mut path) => {
             if ext(&path).is_empty() {
-                path.push_str(".figcraft");
+                path.push_str(".free-fig");
             }
             save_to(s, Some(path))
         }

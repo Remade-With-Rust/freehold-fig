@@ -40,8 +40,22 @@ use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json};
 use sha2::Digest;
 
-pub const EXTENSION: &str = "figcraft";
-pub const FORMAT: &str = "figcraft";
+pub const EXTENSION: &str = "free-fig";
+/// The extension the old app saved under. Still opened; written only when a person names a file that way.
+pub const OLD_EXTENSION: &str = "figcraft";
+
+/// Where Save writes a document opened from `path`: the same name under [`EXTENSION`] when it had the
+/// old extension and that name is free, else `path` itself. The old file is never changed.
+pub fn save_path_for(path: &str) -> String {
+    let p = std::path::Path::new(path);
+    let old = p.extension().and_then(std::ffi::OsStr::to_str).is_some_and(|x| x.eq_ignore_ascii_case(OLD_EXTENSION));
+    let new = p.with_extension(EXTENSION);
+    if old && !new.exists() { new.to_string_lossy().into_owned() } else { path.to_string() }
+}
+pub const FORMAT: &str = "freehold-fig";
+/// The format id the old app wrote. No reader checks the id (the old app's neither), so files keep opening
+/// both ways; kept here to say so.
+pub const OLD_FORMAT: &str = "figcraft";
 pub const VERSION: u32 = 1;
 /// Largest archive member we read (guards against zip bombs).
 const MAX_MEMBER: u64 = 512 * 1024 * 1024;
@@ -94,8 +108,8 @@ impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FormatError::Io(e) => write!(f, "{e}"),
-            FormatError::Corrupt(e) => write!(f, "not a valid FigCraft file: {e}"),
-            FormatError::Newer(v) => write!(f, "this file was saved by a newer FigCraft (format version {v})"),
+            FormatError::Corrupt(e) => write!(f, "not a valid Freehold Fig file: {e}"),
+            FormatError::Newer(v) => write!(f, "this file was saved by a newer Freehold Fig (format version {v})"),
         }
     }
 }
@@ -478,7 +492,7 @@ impl<'de> Deserialize<'de> for Header {
         impl<'de> Visitor<'de> for HeaderVisitor {
             type Value = Header;
             fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-                f.write_str("a FigCraft document object")
+                f.write_str("a Freehold Fig document object")
             }
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Header, A::Error> {
                 let mut h = Header::default();
@@ -1003,7 +1017,7 @@ pub fn save_file(doc: &Document, path: &std::path::Path, thumbnail_png: Option<&
 
 /// Write `bytes` to `path` through a staging file and one atomic rename, so a reader of `path`
 /// sees either the previous file or the complete new one, never a partial write. The staging file
-/// is a uniquely named sibling (`<path>.tmp-figcraft-<process id>-<counter>`) created exclusively
+/// is a uniquely named sibling (`<path>.tmp-free-fig-<process id>-<counter>`) created exclusively
 /// (`create_new`) and written through its own handle: a file or symlink that already exists at a
 /// staging name is never truncated or followed, and separate writers (also of separate processes)
 /// never share a staging file. On failure only the staging file this call created is removed, and
@@ -1019,7 +1033,7 @@ pub fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Resul
     // of a dead process that now shares our process id can collide, and the next counter won't.
     for _ in 0..3 {
         let mut name = path.as_os_str().to_os_string();
-        name.push(format!(".tmp-figcraft-{}-{}", std::process::id(), STAGING.fetch_add(1, Relaxed)));
+        name.push(format!(".tmp-free-fig-{}-{}", std::process::id(), STAGING.fetch_add(1, Relaxed)));
         let tmp = std::path::PathBuf::from(name);
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
             Ok(mut file) => {

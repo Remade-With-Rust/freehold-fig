@@ -58,7 +58,7 @@ fn register(s: &mut Session, p: &Value) -> Result<Value> {
     let Some(r) = s.live.links.as_mut() else {
         return Err(EngineError::Disabled(
             CMD.into(),
-            "this app doesn't register link openers itself (the Windows desktop app does; the macOS and Linux packages declare figcraft:// when installed)"
+            "this app doesn't register link openers itself (the Windows desktop app does; the macOS and Linux packages declare freehold-fig:// when installed)"
                 .into(),
         ));
     };
@@ -72,8 +72,8 @@ fn register(s: &mut Session, p: &Value) -> Result<Value> {
 pub fn specs() -> Vec<CommandSpec> {
     vec![spec!(
         "collab.registerLinks",
-        "Open invite links in FigCraft",
-        "{on? (default: switch)} → {on, registered}: make this app the opener of figcraft:// invite links (or stop); also the Preferences checkbox",
+        "Open invite links in Freehold Fig",
+        "{on? (default: switch)} → {on, registered}: make this app the opener of freehold-fig:// invite links (or stop); also the Preferences checkbox",
         false,
         register
     )]

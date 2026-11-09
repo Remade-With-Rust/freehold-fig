@@ -26,7 +26,7 @@ fn tmp(name: &str) -> std::io::Result<TempDir> {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     loop {
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let dir = std::env::temp_dir().join(format!("figcraft-cli-test-{}-{n}-{name}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("freehold-fig-cli-test-{}-{n}-{name}", std::process::id()));
         match fs::create_dir(&dir) {
             Ok(()) => return Ok(TempDir(dir)),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
@@ -40,10 +40,10 @@ fn completions_name_the_cli_its_subcommands_and_options() -> std::io::Result<()>
     let temp = tmp("completions")?;
     let dir = temp.path();
     generator::generate(dir)?;
-    for name in ["figcraft-cli.bash", "figcraft-cli.elv", "figcraft-cli.fish", "_figcraft-cli.ps1", "_figcraft-cli"] {
+    for name in ["freehold-fig-cli.bash", "freehold-fig-cli.elv", "freehold-fig-cli.fish", "_freehold-fig-cli.ps1", "_freehold-fig-cli"] {
         let text = fs::read_to_string(dir.join(name))?;
         for word in [
-            "figcraft-cli",
+            "freehold-fig-cli",
             "info",
             "export",
             "convert",
@@ -71,7 +71,7 @@ fn bash_dispatch_states_have_matching_option_blocks() -> std::io::Result<()> {
     let temp = tmp("bash-completion-states")?;
     let dir = temp.path();
     generator::generate(dir)?;
-    let text = fs::read_to_string(dir.join("figcraft-cli.bash"))?;
+    let text = fs::read_to_string(dir.join("freehold-fig-cli.bash"))?;
     let states: Vec<_> =
         text.lines().filter_map(|line| line.trim().strip_prefix("cmd=\"")?.strip_suffix('"')).filter(|state| !state.is_empty()).collect();
     assert!(states.len() > 1, "the completion has no subcommand dispatch states");
@@ -98,19 +98,19 @@ fn man_pages_cover_every_subcommand_without_synthetic_help_pages() -> std::io::R
     assert_eq!(
         pages,
         [
-            "figcraft-cli-commands.1",
-            "figcraft-cli-connect-publish.1",
-            "figcraft-cli-connect.1",
-            "figcraft-cli-convert.1",
-            "figcraft-cli-export.1",
-            "figcraft-cli-info.1",
-            "figcraft-cli-mcp.1",
-            "figcraft-cli-perf.1",
-            "figcraft-cli-plugin-publish.1",
-            "figcraft-cli-plugin.1",
-            "figcraft-cli-render.1",
-            "figcraft-cli-run.1",
-            "figcraft-cli.1",
+            "freehold-fig-cli-commands.1",
+            "freehold-fig-cli-connect-publish.1",
+            "freehold-fig-cli-connect.1",
+            "freehold-fig-cli-convert.1",
+            "freehold-fig-cli-export.1",
+            "freehold-fig-cli-info.1",
+            "freehold-fig-cli-mcp.1",
+            "freehold-fig-cli-perf.1",
+            "freehold-fig-cli-plugin-publish.1",
+            "freehold-fig-cli-plugin.1",
+            "freehold-fig-cli-render.1",
+            "freehold-fig-cli-run.1",
+            "freehold-fig-cli.1",
         ]
     );
     for name in &pages {
@@ -120,11 +120,11 @@ fn man_pages_cover_every_subcommand_without_synthetic_help_pages() -> std::io::R
         assert!(!text.contains("man-and-completions"), "{name} names the example instead of the CLI");
     }
     for (page, option) in [
-        ("figcraft-cli.1", "--no-system-fonts"),
-        ("figcraft-cli-export.1", "--format"),
-        ("figcraft-cli-export.1", "--automation-read-root"),
-        ("figcraft-cli-plugin-publish.1", "--server"),
-        ("figcraft-cli-connect-publish.1", "--dry-run"),
+        ("freehold-fig-cli.1", "--no-system-fonts"),
+        ("freehold-fig-cli-export.1", "--format"),
+        ("freehold-fig-cli-export.1", "--automation-read-root"),
+        ("freehold-fig-cli-plugin-publish.1", "--server"),
+        ("freehold-fig-cli-connect-publish.1", "--dry-run"),
     ] {
         let text = fs::read_to_string(dir.join(page))?.replace("\\-", "-");
         assert!(text.contains(option), "{page} does not contain {option}");
@@ -139,7 +139,7 @@ fn generation_creates_the_output_directory_and_can_run_again() -> std::io::Resul
     let output = dir.join("new").join("docs");
     assert!(!output.exists());
     generator::generate(&output)?;
-    let page = output.join("figcraft-cli.1");
+    let page = output.join("freehold-fig-cli.1");
     let first = fs::read(&page)?;
     assert!(!first.is_empty());
     fs::write(&page, "old page")?;
@@ -158,7 +158,7 @@ fn generation_returns_filesystem_errors() -> std::io::Result<()> {
     assert!(generator::generate(&file).is_err());
     assert_eq!(fs::read_to_string(&file)?, "keep me");
     // A valid directory can still fail when writing one of the generated pages.
-    fs::create_dir(dir.join("figcraft-cli.1"))?;
+    fs::create_dir(dir.join("freehold-fig-cli.1"))?;
     assert!(generator::generate(dir).is_err());
     Ok(())
 }

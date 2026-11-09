@@ -26,10 +26,10 @@ fn installed() -> Option<String> {
 #[test]
 fn lists_families_of_layers_ranges_styles_and_variables_once_each() {
     let mut s = Session::new();
-    text(&mut s, "FigCraft Missing A");
-    let b = text(&mut s, "figcraft missing a");
+    text(&mut s, "Freehold Fig Missing A");
+    let b = text(&mut s, "freehold fig missing a");
     if let NodeKind::Text(t) = &mut s.doc_mut().unwrap().get_mut(b).unwrap().kind {
-        let style = TextStyle { font_family: "FigCraft Missing B".into(), ..t.style.clone() };
+        let style = TextStyle { font_family: "Freehold Fig Missing B".into(), ..t.style.clone() };
         t.runs.push(StyleRun { start: 0, end: 3, style });
     }
     let doc = s.doc_mut().unwrap();
@@ -37,23 +37,23 @@ fn lists_families_of_layers_ranges_styles_and_variables_once_each() {
         id: "S:1".into(),
         name: "Heading".into(),
         description: String::new(),
-        kind: StyleKind::Text { style: TextStyle { font_family: "FigCraft Missing C".into(), ..TextStyle::default() } },
+        kind: StyleKind::Text { style: TextStyle { font_family: "Freehold Fig Missing C".into(), ..TextStyle::default() } },
         bound: Default::default(),
     });
     s.execute("variable.createCollection", &json!({"name": "Type", "modes": ["Light", "Dark"]})).unwrap();
-    s.execute("variable.create", &json!({"collection": "Type", "name": "Family", "type": "string", "value": "FigCraft Missing D"})).unwrap();
-    s.execute("variable.set", &json!({"variable": "Family", "mode": "Dark", "value": "FigCraft Missing H"})).unwrap();
+    s.execute("variable.create", &json!({"collection": "Type", "name": "Family", "type": "string", "value": "Freehold Fig Missing D"})).unwrap();
+    s.execute("variable.set", &json!({"variable": "Family", "mode": "Dark", "value": "Freehold Fig Missing H"})).unwrap();
     let var = s.doc().unwrap().variables.get("Family").unwrap().id.clone();
     s.doc_mut().unwrap().get_mut(b).unwrap().bound.insert("fontFamily".into(), var);
 
     assert_eq!(
         families(&mut s),
         vec![
-            ("FigCraft Missing A".to_string(), 2),
-            ("FigCraft Missing B".to_string(), 1),
-            ("FigCraft Missing C".to_string(), 0),
-            ("FigCraft Missing D".to_string(), 0),
-            ("FigCraft Missing H".to_string(), 0),
+            ("Freehold Fig Missing A".to_string(), 2),
+            ("Freehold Fig Missing B".to_string(), 1),
+            ("Freehold Fig Missing C".to_string(), 0),
+            ("Freehold Fig Missing D".to_string(), 0),
+            ("Freehold Fig Missing H".to_string(), 0),
         ]
     );
     assert!(s.ui_requests.iter().any(|r| r.kind == "dialog.missingFonts"));
@@ -68,8 +68,8 @@ fn installed_families_are_not_listed() {
     let mut s = Session::new();
     text(&mut s, &family);
     text(&mut s, &family.to_uppercase());
-    text(&mut s, "FigCraft Missing E");
-    assert_eq!(families(&mut s), vec![("FigCraft Missing E".to_string(), 1)]);
+    text(&mut s, "Freehold Fig Missing E");
+    assert_eq!(families(&mut s), vec![("Freehold Fig Missing E".to_string(), 1)]);
 }
 
 #[test]
@@ -90,9 +90,9 @@ fn blank_families_and_aliases_are_handled() {
     let mut s = Session::new();
     text(&mut s, "  ");
     s.execute("variable.createCollection", &json!({"name": "Type"})).unwrap();
-    s.execute("variable.create", &json!({"collection": "Type", "name": "Base", "type": "string", "value": "FigCraft Missing F"})).unwrap();
+    s.execute("variable.create", &json!({"collection": "Type", "name": "Base", "type": "string", "value": "Freehold Fig Missing F"})).unwrap();
     let base = s.doc().unwrap().variables.get("Base").unwrap().id.clone();
-    let t = text(&mut s, "FigCraft Missing G");
+    let t = text(&mut s, "Freehold Fig Missing G");
     let doc = s.doc_mut().unwrap();
     // A variable that only aliases another, and one aliasing itself.
     let mut alias = doc.variables.get(&base).unwrap().clone();
@@ -110,13 +110,13 @@ fn blank_families_and_aliases_are_handled() {
     doc.variables.variables.push(alias);
     doc.variables.variables.push(cycle);
     doc.get_mut(t).unwrap().bound.insert("fontFamily".into(), "V:alias".into());
-    let other = text(&mut s, "FigCraft Missing G");
+    let other = text(&mut s, "Freehold Fig Missing G");
     s.doc_mut().unwrap().get_mut(other).unwrap().bound.insert("fontFamily".into(), "V:cycle".into());
     // The bound layer takes the value its alias resolves to (bindings are applied after the next
     // command); the cycle resolves to nothing.
     let NodeKind::Text(bound) = &s.doc().unwrap().node(t).unwrap().kind else { panic!() };
-    assert_eq!(bound.style.font_family, "FigCraft Missing F");
-    assert_eq!(families(&mut s), vec![("FigCraft Missing F".to_string(), 1), ("FigCraft Missing G".to_string(), 1)]);
+    assert_eq!(bound.style.font_family, "Freehold Fig Missing F");
+    assert_eq!(families(&mut s), vec![("Freehold Fig Missing F".to_string(), 1), ("Freehold Fig Missing G".to_string(), 1)]);
 }
 
 /// Aliases in several modes are followed once per variable: a chain that branches in every mode
@@ -131,11 +131,11 @@ fn branching_alias_chains_are_walked_once_per_variable() {
     let doc = s.doc_mut().unwrap();
     let ids: Vec<String> = doc.variables.variables.iter().map(|v| v.id.clone()).collect();
     for (i, var) in doc.variables.variables.iter_mut().enumerate() {
-        let next = ids.get(i + 1).cloned().unwrap_or_else(|| "FigCraft Missing H".into());
+        let next = ids.get(i + 1).cloned().unwrap_or_else(|| "Freehold Fig Missing H".into());
         let leaf = |v: String| if i + 1 < ids.len() { VariableValue::Alias(v) } else { VariableValue::String(v) };
         var.values = [("m1".to_string(), leaf(next.clone())), ("m2".to_string(), leaf(next))].into();
     }
-    assert_eq!(string_values(&doc.variables, &ids[0]), vec!["FigCraft Missing H", "FigCraft Missing H"]);
+    assert_eq!(string_values(&doc.variables, &ids[0]), vec!["Freehold Fig Missing H", "Freehold Fig Missing H"]);
 }
 
 #[test]
@@ -168,9 +168,9 @@ fn refitted(r: &Value) -> Vec<u64> {
 #[test]
 fn refit_measures_stale_text_boxes_again() {
     let mut s = Session::new();
-    let a = text(&mut s, "FigCraft Refit A");
-    let b = text(&mut s, "FigCraft Refit B");
-    let fixed = text(&mut s, "FigCraft Refit A");
+    let a = text(&mut s, "Freehold Fig Refit A");
+    let b = text(&mut s, "Freehold Fig Refit B");
+    let fixed = text(&mut s, "Freehold Fig Refit A");
     if let NodeKind::Text(t) = &mut s.doc_mut().unwrap().get_mut(fixed).unwrap().kind {
         t.auto_resize = figcraft_doc::TextAutoResize::None;
     }
@@ -180,7 +180,7 @@ fn refit_measures_stale_text_boxes_again() {
     s.doc_mut().unwrap().get_mut(fixed).unwrap().width = 7.0;
     s.doc_mut().unwrap().take_dirty();
     // Only the families asked for.
-    let only_a = super::refit(s.doc_mut().unwrap(), None, Some(&["figcraft refit a".to_string()]));
+    let only_a = super::refit(s.doc_mut().unwrap(), None, Some(&["freehold fig refit a".to_string()]));
     assert_eq!(only_a, vec![a]);
     assert_eq!(width(&s, a), want_a);
     assert_eq!(width(&s, b), want_b + 25.0);
@@ -205,7 +205,7 @@ fn refit_measures_stale_text_boxes_again() {
 #[test]
 fn refit_reaches_text_in_instances() {
     let mut s = Session::new();
-    let t = text(&mut s, "FigCraft Refit C");
+    let t = text(&mut s, "Freehold Fig Refit C");
     let comp = id_of(&s.execute("component.create", &json!({"ids": [t]})).unwrap()["id"]).unwrap();
     let inst = id_of(&s.execute("instance.create", &json!({"component": comp, "x": 300, "y": 0})).unwrap()["id"]).unwrap();
     let copy = s.doc().unwrap().node(inst).unwrap().children[0];

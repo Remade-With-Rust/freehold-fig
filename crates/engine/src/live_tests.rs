@@ -42,12 +42,12 @@ impl LiveLink for Mock {
         // Each session listens on its own port (47900 for the first).
         let mut i = info(Role::Host, 1);
         i.address = format!("127.0.0.1:{}", 47_899 + session);
-        i.link = format!("figcraft://join?host={}&file=f&token=t", i.address);
+        i.link = format!("freehold-fig://join?host={}&file=f&token=t", i.address);
         i.url = format!("ws://{}/?file=f&token=t", i.address);
         Ok(i)
     }
     fn join(&mut self, session: u64, link: &str, _: &str) -> Result<(), String> {
-        if !link.starts_with("figcraft://") {
+        if !link.starts_with("freehold-fig://") {
             return Err("not an invite".into());
         }
         let mut s = self.0.lock().unwrap();
@@ -98,7 +98,7 @@ pub(crate) fn info(role: Role, me: u32) -> SessionInfo {
         color: "#0D99FF".into(),
         file_name: "Shared".into(),
         pages: vec![],
-        link: "figcraft://join?host=127.0.0.1:47900&file=f&token=t".into(),
+        link: "freehold-fig://join?host=127.0.0.1:47900&file=f&token=t".into(),
         url: "ws://127.0.0.1:47900/?file=f&token=t".into(),
         address: "127.0.0.1:47900".into(),
         network: false,
@@ -158,7 +158,7 @@ fn viewport(page: NodeId, x: f64, y: f64, w: f64, h: f64) -> Presence {
 #[test]
 fn without_a_link_live_sessions_are_unavailable() {
     let mut s = Session::new();
-    for (cmd, p) in [("collab.host", json!({})), ("collab.join", json!({"link": "figcraft://join?host=a:1&file=f&token=t"}))] {
+    for (cmd, p) in [("collab.host", json!({})), ("collab.join", json!({"link": "freehold-fig://join?host=a:1&file=f&token=t"}))] {
         let e = s.execute(cmd, &p).unwrap_err();
         assert!(matches!(e, EngineError::Disabled(..)), "{cmd}: {e}");
     }
@@ -174,7 +174,7 @@ fn hosting_and_joining_drive_the_link() {
     let r = s.execute("collab.host", &json!({"bind": "lan", "port": 50000})).unwrap();
     assert_eq!(r["status"], "live");
     assert_eq!(r["role"], "host");
-    assert_eq!(r["link"], "figcraft://join?host=127.0.0.1:47900&file=f&token=t");
+    assert_eq!(r["link"], "freehold-fig://join?host=127.0.0.1:47900&file=f&token=t");
     {
         let sc = script.lock().unwrap();
         assert_eq!(sc.hosted.len(), 1);
@@ -188,9 +188,9 @@ fn hosting_and_joining_drive_the_link() {
     }
     assert!(s.execute("collab.host", &json!({"bind": "10.1.2.3"})).is_ok());
     assert!(matches!(s.execute("collab.join", &json!({"link": "http://x"})), Err(EngineError::BadParams { .. })));
-    let r = s.execute("collab.join", &json!({"link": " figcraft://join?host=a:1&file=f&token=t "})).unwrap();
+    let r = s.execute("collab.join", &json!({"link": " freehold-fig://join?host=a:1&file=f&token=t "})).unwrap();
     assert_eq!(r["status"], "connecting");
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?host=a:1&file=f&token=t"]);
+    assert_eq!(script.lock().unwrap().joined, ["freehold-fig://join?host=a:1&file=f&token=t"]);
     // The join is a session of its own: this file's goes on until it is stopped, and then the
     // join still on its way shows here.
     assert_eq!(s.live().role(), Some(Role::Host));
@@ -205,7 +205,7 @@ fn hosting_and_joining_drive_the_link() {
 #[test]
 fn events_build_who_is_here() {
     let (mut s, script) = session();
-    s.execute("collab.join", &json!({"link": "figcraft://join?host=a:1&file=f&token=t"})).unwrap();
+    s.execute("collab.join", &json!({"link": "freehold-fig://join?host=a:1&file=f&token=t"})).unwrap();
     push(&script, vec![Event::Welcome { info: info(Role::Guest, 2), peers: vec![peer(1, "Hana")] }, Event::PeerJoined(peer(3, "Bo"))]);
     assert!(s.live_poll());
     assert_eq!(s.live().status, Status::Live);
@@ -309,7 +309,7 @@ fn following_shows_their_viewport_and_page() {
 #[test]
 fn the_host_ending_resets_everything() {
     let (mut s, script) = session();
-    s.execute("collab.join", &json!({"link": "figcraft://join?host=a:1&file=f&token=t"})).unwrap();
+    s.execute("collab.join", &json!({"link": "freehold-fig://join?host=a:1&file=f&token=t"})).unwrap();
     push(&script, vec![Event::Welcome { info: info(Role::Guest, 2), peers: vec![peer(1, "Hana")] }]);
     s.live_poll();
     s.execute("collab.follow", &json!({"client": 1})).unwrap();
@@ -348,7 +348,7 @@ fn the_host_removes_people_and_guests_cant() {
 
     // A guest in someone else's session can't remove anyone.
     let (mut s, script) = session();
-    s.execute("collab.join", &json!({"link": "figcraft://join?host=a:1&file=f&token=t"})).unwrap();
+    s.execute("collab.join", &json!({"link": "freehold-fig://join?host=a:1&file=f&token=t"})).unwrap();
     push(&script, vec![Event::Welcome { info: info(Role::Guest, 2), peers: vec![peer(1, "Hana"), peer(3, "Bo")] }]);
     s.live_poll();
     assert!(!crate::live::can_remove_people(&s));
@@ -466,7 +466,7 @@ fn a_guest_opens_the_hosts_file_as_a_new_tab() {
     let ClientMsg::Hello(h) = Client::hello("f", "", "Ada", "") else { panic!("no hello") };
     let (ada, outs) = server.join(h).unwrap();
     let Some(Outgoing::To(_, w)) = outs.into_iter().find(|o| matches!(o, Outgoing::To(_, ServerMsg::Welcome { .. }))) else { panic!("no welcome") };
-    s.execute("collab.join", &json!({"link": "figcraft://join?host=a:1&file=f&token=t"})).unwrap();
+    s.execute("collab.join", &json!({"link": "freehold-fig://join?host=a:1&file=f&token=t"})).unwrap();
     push(&script, vec![Event::Welcome { info: info(Role::Guest, ada), peers: vec![peer(1, "Hana")] }, Event::Sync(w)]);
     s.live_poll();
     assert_eq!(s.docs.len(), 2, "your own file stays open");

@@ -41,7 +41,7 @@ struct Script {
 fn links(n: usize, codes: Option<(&str, &str)>) -> SharedLinks {
     let link = |what: &str, code: Option<&str>| SharedLink {
         id: format!("{what}{n}"),
-        link: format!("figcraft://join?server=wss://share.example:443/&file=f1&token=Share{what}Share{what}0{n}"),
+        link: format!("freehold-fig://join?server=wss://share.example:443/&file=f1&token=Share{what}Share{what}0{n}"),
         code: code.map(str::to_string),
     };
     SharedLinks { edit: link("edit", codes.map(|c| c.0)), view: Some(link("view", codes.map(|c| c.1))), comment: None }
@@ -54,7 +54,7 @@ struct Link(Shared);
 /// Where the scripted host listens, and its session's secret.
 const HOST: Local = Local { ip: std::net::Ipv4Addr::new(192, 168, 1, 20), port: 47_900, secret: 0x123_4567_89AB };
 /// A link without a code in it (an address a code can't carry).
-const PLAIN: &str = "figcraft://join?host=[fd00::1]:47900&file=f&token=AbCdEfGhIjKlMnOpQrStUv";
+const PLAIN: &str = "freehold-fig://join?host=[fd00::1]:47900&file=f&token=AbCdEfGhIjKlMnOpQrStUv";
 
 fn info(role: Role, link: &str) -> SessionInfo {
     SessionInfo {
@@ -181,7 +181,7 @@ fn on_the_server(h: &mut Harness, script: &Shared, codes: Option<(&str, &str)>) 
 
 /// [`on_the_server`] with the server's links for others as given.
 fn shared_on_the_server(h: &mut Harness, script: &Shared, shared: SharedLinks) -> Vec<Shape> {
-    let link = |token: &str| format!("figcraft://join?server=wss://share.example:443/&file=f1&token={token}");
+    let link = |token: &str| format!("freehold-fig://join?server=wss://share.example:443/&file=f1&token={token}");
     let published = Published {
         server: "wss://share.example:443/".into(),
         file: "f1".into(),
@@ -282,7 +282,7 @@ fn sharing_online_shows_the_code_copies_it_and_stops() {
     let shapes = click(&mut h, &shapes, "Copy code");
     let shapes = click(&mut h, &shapes, "Copy link");
     // The link is one made for others, not the owner's own.
-    assert_eq!(script.lock().unwrap().copied, ["K7M-2QX-9TD", "figcraft://join?server=wss://share.example:443/&file=f1&token=ShareeditShareedit00"]);
+    assert_eq!(script.lock().unwrap().copied, ["K7M-2QX-9TD", "freehold-fig://join?server=wss://share.example:443/&file=f1&token=ShareeditShareedit00"]);
     // Someone joins: they are listed.
     script.lock().unwrap().events.push(LiveEvent::PeerJoined(Peer { client_id: 2, name: "Hana".into(), color: "#9747FF".into() }));
     let shapes_now = h.frames(2);
@@ -328,7 +328,7 @@ fn a_server_with_comment_links_offers_a_comment_code() {
     let mut shared = links(0, Some(("K7M2QX9TD", "4FHJ8R2WN")));
     shared.comment = Some(SharedLink {
         id: "comment0".into(),
-        link: "figcraft://join?server=wss://share.example:443/&file=f1&token=ShareCommentShareComm00".into(),
+        link: "freehold-fig://join?server=wss://share.example:443/&file=f1&token=ShareCommentShareComm00".into(),
         code: Some("MNP4RT7WX".into()),
     });
     let shapes = shared_on_the_server(&mut h, &script, shared);
@@ -450,7 +450,7 @@ fn the_join_field_takes_a_code_or_a_link_and_enter_joins() {
     type_text(&mut h, " k7m 2qx-9td ");
     assert_eq!(crate::live::inspect(&h.app)["joinField"], " k7m 2qx-9td ");
     key(&mut h, Key::Enter);
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://share.example/&code=K7M2QX9TD"]);
+    assert_eq!(script.lock().unwrap().joined, ["freehold-fig://join?server=wss://share.example/&code=K7M2QX9TD"]);
     assert!(h.app.ui.live.code.is_empty(), "the field is cleared once the join started");
     let shapes = h.frames(2);
     assert!(has_text(&shapes, "Joining…") && has_text(&shapes, "Leave session"));
@@ -486,7 +486,7 @@ fn the_home_screen_joins_with_a_code_and_opens_the_file() {
     click(&mut h, &shapes, "Code or invite link");
     type_text(&mut h, "K7M-2QX-9TD");
     key(&mut h, Key::Enter);
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://share.example/&code=K7M2QX9TD"]);
+    assert_eq!(script.lock().unwrap().joined, ["freehold-fig://join?server=wss://share.example/&code=K7M2QX9TD"]);
     let shapes = h.frames(2);
     assert!(has_text(&shapes, "Joining live session…") && h.app.ui.home, "the Join dialog shows the join");
     // It failed: the dialog says why, and the home screen stays.
@@ -517,7 +517,7 @@ fn the_join_dialog_is_the_same_field() {
     type_text(&mut h, "4fh j8r 2wn");
     key(&mut h, Key::Enter);
     h.frames(1);
-    assert_eq!(script.lock().unwrap().joined, ["figcraft://join?server=wss://share.example/&code=4FHJ8R2WN"]);
+    assert_eq!(script.lock().unwrap().joined, ["freehold-fig://join?server=wss://share.example/&code=4FHJ8R2WN"]);
     assert!(h.app.ui.live.join.is_none(), "its field goes once the join started");
     assert!(has_text(&h.frames(1), "Joining live session…"), "and it shows the join");
 }
