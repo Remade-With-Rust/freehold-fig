@@ -8,6 +8,11 @@
 //! seconds and prints the minimum frame time in ms (in-process `Instant`). The workspace forbids
 //! `unsafe`, so the runner pins the process and reads the affinity back.
 
+// The shipping allocator, as in figcraft-cli and the desktop app: a gate on the system allocator
+// measures a different program (allocation-heavy paths such as Pixmap::new differ by several times).
+#[global_allocator]
+static ALLOC: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
+
 use figcraft_doc::Document;
 use figcraft_render::View;
 use std::process::ExitCode;
