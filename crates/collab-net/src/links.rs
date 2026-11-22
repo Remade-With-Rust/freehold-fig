@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use figcraft_engine::invite_links::LinkRegistrar;
 
 /// The scheme's key under the current user's hive.
-pub const KEY: &str = r"Software\Classes\figcraft";
+pub const KEY: &str = r"Software\Classes\freehold-fig";
 
 /// String values in a registry hive (the current user's).
 pub trait Registry: Send {
@@ -47,7 +47,7 @@ impl<R: Registry> UrlScheme<R> {
 
     fn values(&self) -> [(String, &'static str, String); 4] {
         [
-            (KEY.into(), "", "URL:FigCraft invite link".into()),
+            (KEY.into(), "", "URL:Freehold Fig invite link".into()),
             (KEY.into(), "URL Protocol", String::new()),
             (format!(r"{KEY}\DefaultIcon"), "", format!("\"{}\",0", self.exe.display())),
             (format!(r"{KEY}\shell\open\command"), "", self.command()),
@@ -122,5 +122,13 @@ mod hkcu {
         fn remove_tree(&mut self, key: &str) -> Result<(), String> {
             CURRENT_USER.remove_tree(key).map_err(|e| e.message())
         }
+    }
+}
+
+#[cfg(test)]
+mod freehold_tests {
+    #[test]
+    fn the_registered_scheme_is_freehold_figs_own() {
+        assert_eq!(super::KEY, r"Software\Classes\freehold-fig");
     }
 }

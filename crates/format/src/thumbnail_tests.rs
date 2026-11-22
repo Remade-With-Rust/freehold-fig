@@ -42,7 +42,7 @@ fn a_figcraft_file_gives_its_thumbnail() {
     assert_eq!((t.width, t.height, t.rgba.len()), (40, 20, 40 * 20 * 4));
     assert_eq!(t.rgba.get(..4), Some([10, 20, 30, 255].as_slice()));
     // And from disk.
-    let path = dir("figcraft").join("a.figcraft");
+    let path = dir("figcraft").join("a.free-fig");
     std::fs::write(&path, &bytes).unwrap();
     assert_eq!(file_thumbnail(&path, 640), Some(t));
 }
@@ -105,19 +105,19 @@ fn files_on_disk_by_kind() {
     let svg = d.join("icon.svg");
     std::fs::write(&svg, "<svg xmlns='http://www.w3.org/2000/svg'/>").unwrap();
     assert_eq!(file_thumbnail(&svg, 640), None);
-    assert_eq!(file_thumbnail(&d.join("gone.figcraft"), 640), None);
+    assert_eq!(file_thumbnail(&d.join("gone.free-fig"), 640), None);
     // A `.figcraft` that is plain JSON, and one that is junk.
-    let json = d.join("plain.figcraft");
+    let json = d.join("plain.free-fig");
     std::fs::write(&json, "{}").unwrap();
     assert_eq!(file_thumbnail(&json, 640), None);
     let junk = d.join("junk.fig");
     std::fs::write(&junk, [0xFFu8; 64]).unwrap();
     assert_eq!(file_thumbnail(&junk, 640), None);
     // A folder named like a file.
-    let folder = d.join("folder.figcraft");
+    let folder = d.join("folder.free-fig");
     std::fs::create_dir_all(&folder).unwrap();
     assert_eq!(file_thumbnail(&folder, 640), None);
-    let kinds: Vec<FileKind> = ["a.figcraft", "a.FIG", "a.Sketch", "a.svg", "a.jpeg", "a.webp", "a.txt", "noext"]
+    let kinds: Vec<FileKind> = ["a.free-fig", "a.FIG", "a.Sketch", "a.svg", "a.jpeg", "a.webp", "a.txt", "noext"]
         .iter()
         .map(|p| FileKind::of(std::path::Path::new(p)))
         .collect();
@@ -176,7 +176,7 @@ fn previews_carry_the_first_pages_colour() {
     assert_eq!(archive_preview(Cursor::new(zip(&[("document.json", doc)])), 640).page, Some([1.0, 0.0, 0.5, 1.0]));
     // Not an archive, or no file at all.
     assert_eq!(archive_preview(Cursor::new(b"junk".to_vec()), 640), Preview::default());
-    assert_eq!(file_preview(std::path::Path::new("/nonexistent/x.figcraft"), 640), Preview::default());
+    assert_eq!(file_preview(std::path::Path::new("/nonexistent/x.free-fig"), 640), Preview::default());
     let d = dir("preview");
     let svg = d.join("a.svg");
     std::fs::write(&svg, "<svg/>").unwrap();

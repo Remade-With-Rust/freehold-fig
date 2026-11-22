@@ -94,7 +94,7 @@ pub fn start() {
                     if crate::query::control(&query()) {
                         crate::api::connect(cc.egui_ctx.clone());
                         if let Err(e) = crate::api::install() {
-                            log::error!("couldn't install window.figcraft: {e:?}");
+                            log::error!("couldn't install window.free-fig: {e:?}");
                         }
                     }
                     // The host's files arrive on the app's own open path (a dropped file's).
@@ -115,7 +115,7 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
-                Err(e) => el.set_inner_html(&format!("<p>FigCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+                Err(e) => el.set_inner_html(&format!("<p>Freehold Fig failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
             }
         }
     });

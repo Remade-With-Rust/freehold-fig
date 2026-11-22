@@ -112,7 +112,7 @@ fn encode(doc: &Document, pix: &figcraft_render::Pixmap, e: &str) -> CliResult<V
 pub fn write_doc(doc: &Document, page: NodeId, out: &str) -> CliResult<()> {
     let e = ext(out);
     let bytes = match e.as_str() {
-        "figcraft" => {
+        "free-fig" | "figcraft" => {
             let thumb = figcraft_engine::cmd::file::thumbnail(doc);
             figcraft_format::save_bytes(doc, thumb.as_deref()).map_err(|e| CliError::Failed(e.to_string()))?
         }
@@ -127,7 +127,7 @@ pub fn write_doc(doc: &Document, page: NodeId, out: &str) -> CliResult<()> {
         "pdf" => page_pdf(doc, page, &PrintSettings::default())?,
         "fig" => fig_bytes(doc)?,
         "penpot" => penpot_bytes(doc)?,
-        other => return Err(CliError::Usage(format!("unknown output format `.{other}` (figcraft, json, svg, png, jpg, webp, pdf, fig, penpot)"))),
+        other => return Err(CliError::Usage(format!("unknown output format `.{other}` (free-fig, figcraft, json, svg, png, jpg, webp, pdf, fig, penpot)"))),
     };
     write(out, &bytes)
 }
@@ -321,7 +321,7 @@ pub fn export(file: &str, out: &str, t: &Target) -> CliResult<ExitCode> {
 fn refuse_dropping_images(input: &str, out: &str, images_left_out: usize) -> CliResult<()> {
     if images_left_out > 0 && figcraft_engine::file_access::same_file(input, out) {
         return Err(CliError::Failed(format!(
-            "{out} wasn't written: {images_left_out} of its images weren't loaded (together they pass what FigCraft reads from one file), and writing over it would delete them. Write to another path; {input} keeps them."
+            "{out} wasn't written: {images_left_out} of its images weren't loaded (together they pass what Freehold Fig reads from one file), and writing over it would delete them. Write to another path; {input} keeps them."
         )));
     }
     Ok(())
@@ -448,7 +448,7 @@ pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>) -> CliRe
     if let Some(out) = out {
         let ds = s.ds().map_err(|e| CliError::Failed(e.to_string()))?;
         refuse_dropping_images_from_script(input.map(|input| (input, input_images_left_out)), ds, out)?;
-        if ext(out) == "figcraft" {
+        if ext(out) == "free-fig" || ext(out) == "figcraft" {
             // Through the engine, so the version history is kept.
             write(out, &figcraft_engine::cmd::file::file_bytes(ds).map_err(|e| CliError::Failed(e.to_string()))?)?;
         } else {
@@ -463,8 +463,8 @@ pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>) -> CliRe
 /// `figcraft.connect.json`) says, and save it in place unless `dry_run`. Prints what was linked;
 /// entries that were skipped are warnings on stderr, and linking nothing fails (exit code 1).
 pub fn connect_publish(file: &str, mappings: &str, dry_run: bool) -> CliResult<ExitCode> {
-    if ext(file) != "figcraft" {
-        return Err(CliError::Usage(format!("{file}: connect publish saves code links in a .figcraft file")));
+    if ext(file) != "free-fig" && ext(file) != "figcraft" {
+        return Err(CliError::Usage(format!("{file}: connect publish saves code links in a .free-fig file")));
     }
     let mut s = Session::empty();
     s.execute("file.open", &json!({"path": file})).map_err(|e| CliError::Failed(format!("can't open {file}: {e}")))?;
@@ -547,7 +547,7 @@ mod tests {
         }
         doc.create(parent, figcraft_doc::NodeKind::Rectangle, "leaf", 0.0, 0.0, 8.0, 8.0).unwrap();
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("figcraft-cli-export-depth-{}-{stamp}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("freehold-fig-cli-export-depth-{}-{stamp}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         for ext in ["svg", "pdf"] {
             let path = dir.join(format!("previous.{ext}"));
@@ -565,7 +565,7 @@ mod tests {
 
     fn temp_dir(tag: &str) -> std::path::PathBuf {
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("figcraft-cli-{tag}-{}-{stamp}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("freehold-fig-cli-{tag}-{}-{stamp}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         dir
     }
@@ -590,7 +590,7 @@ mod tests {
     #[test]
     fn connect_publish_links_components_and_saves_the_file() {
         let dir = temp_dir("connect");
-        let file = dir.join("ui.figcraft");
+        let file = dir.join("ui.free-fig");
         let file = file.to_str().unwrap();
         let mut s = Session::new();
         let frame = s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 100, "height": 40, "name": "Card"})).unwrap();
@@ -636,7 +636,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let out = dir.join("out.figcraft");
+        let out = dir.join("out.free-fig");
         run_script(script.to_str().unwrap(), None, Some(out.to_str().unwrap())).unwrap();
 
         let mut s = Session::empty();
@@ -666,7 +666,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let out = dir.join("out.figcraft");
+        let out = dir.join("out.free-fig");
         run_script(script.to_str().unwrap(), None, Some(out.to_str().unwrap())).unwrap();
 
         let mut s = Session::empty();
@@ -702,7 +702,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let out = dir.join("out.figcraft");
+        let out = dir.join("out.free-fig");
         // The failure is the script's, not the call's: the CLI reports it and exits non-zero.
         run_script(script.to_str().unwrap(), None, Some(out.to_str().unwrap())).unwrap();
         assert!(!out.exists(), "a script that failed writes nothing");
@@ -712,11 +712,11 @@ mod tests {
     #[test]
     fn a_script_output_over_its_input_is_refused_whichever_tab_the_script_left_active() {
         let dir = temp_dir("script-images-left-out");
-        let input = dir.join("big.figcraft");
+        let input = dir.join("big.free-fig");
         std::fs::write(&input, b"kept").unwrap();
-        let link = dir.join("link.figcraft");
+        let link = dir.join("link.free-fig");
         std::fs::hard_link(&input, &link).unwrap();
-        let (input, link, other) = (input.to_str().unwrap(), link.to_str().unwrap(), dir.join("other.figcraft"));
+        let (input, link, other) = (input.to_str().unwrap(), link.to_str().unwrap(), dir.join("other.free-fig"));
         let duplicate = Session::new();
         let active = duplicate.ds().unwrap();
 

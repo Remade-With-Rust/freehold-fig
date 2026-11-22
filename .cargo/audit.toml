@@ -1,0 +1,8 @@
+# Written by brandkit. zip 2's extract advisories (0367, 0368, 0369, 0429) are in zip's extract functions,
+# which Fig never calls: it reads entries into memory (a `forbid` on `.extract(` guards it). -0545 is in
+# zip's AES decryption, which Fig's zip is built without (features: deflate only; a `forbid` on
+# `aes-crypto` and `_decrypt(` guards it); -0548 is in ZipStreamReader and read_zipfile_from_stream, which
+# Fig never uses (a `forbid` guards both). `brandkit check` fails if that changes. Remove these when
+# upstream moves to zip 9.
+[advisories]
+ignore = ["RUSTSEC-2026-0367", "RUSTSEC-2026-0368", "RUSTSEC-2026-0369", "RUSTSEC-2026-0429", "RUSTSEC-2026-0545", "RUSTSEC-2026-0548"]

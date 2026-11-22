@@ -26,10 +26,10 @@ fn symlink(from: &std::path::Path, to: &std::path::Path) -> bool {
 #[test]
 fn an_existing_staging_file_is_never_written_through() {
     let d = dir("existing");
-    let path = d.join("a.figcraft");
+    let path = d.join("a.free-fig");
     // The old deterministic staging name, held by an unrelated file: saving must pick its own
     // staging name instead of truncating this one.
-    let old = d.join("a.figcraft.tmp");
+    let old = d.join("a.free-fig.tmp");
     std::fs::write(&old, b"not yours").unwrap();
     save_file(&Document::new("Mine"), &path, None).unwrap();
     assert_eq!(std::fs::read(&old).unwrap(), b"not yours", "an unrelated file at a staging name is untouched");
@@ -42,10 +42,10 @@ fn an_existing_staging_file_is_never_written_through() {
 #[test]
 fn a_staging_symlink_is_never_followed() {
     let d = dir("symlink");
-    let path = d.join("a.figcraft");
+    let path = d.join("a.free-fig");
     let victim = d.join("victim.txt");
     std::fs::write(&victim, b"innocent").unwrap();
-    let old = d.join("a.figcraft.tmp");
+    let old = d.join("a.free-fig.tmp");
     if !symlink(&old, &victim) {
         return; // Making a symlink needs privileges on some Windows setups.
     }
@@ -58,7 +58,7 @@ fn a_staging_symlink_is_never_followed() {
 #[test]
 fn concurrent_savers_of_one_file_never_interleave() {
     let d = dir("concurrent");
-    let path = d.join("a.figcraft");
+    let path = d.join("a.free-fig");
     let names = ["W0", "W1", "W2", "W3"];
     for round in 0..5 {
         let mut handles = Vec::new();
@@ -88,14 +88,14 @@ fn a_failed_write_leaves_the_destination_alone_and_cleans_up() {
     let d = dir("failure");
     // The destination is a directory: the rename fails, our staging file is removed, the
     // directory is untouched.
-    let taken = d.join("folder.figcraft");
+    let taken = d.join("folder.free-fig");
     std::fs::create_dir_all(&taken).unwrap();
     assert!(save_file(&Document::new("Mine"), &taken, None).is_err());
     assert!(write_file_atomic(&taken, b"payload").is_err());
     assert!(taken.is_dir());
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1, "no staging file left behind");
     // A missing parent directory fails without creating anything anywhere.
-    assert!(write_file_atomic(&d.join("no").join("such.figcraft"), b"payload").is_err());
+    assert!(write_file_atomic(&d.join("no").join("such.free-fig"), b"payload").is_err());
     assert!(!d.join("no").exists());
     #[cfg(unix)]
     {
@@ -103,7 +103,7 @@ fn a_failed_write_leaves_the_destination_alone_and_cleans_up() {
         // A read-only directory refuses the staging file, and the old destination stays.
         let ro = d.join("read-only");
         std::fs::create_dir_all(&ro).unwrap();
-        let dest = ro.join("keep.figcraft");
+        let dest = ro.join("keep.free-fig");
         std::fs::write(&dest, b"keep").unwrap();
         let mut perms = std::fs::metadata(&ro).unwrap().permissions();
         perms.set_mode(0o500);
@@ -129,7 +129,7 @@ fn a_failed_write_leaves_the_destination_alone_and_cleans_up() {
 fn a_replaced_file_keeps_its_permissions() {
     use std::os::unix::fs::PermissionsExt;
     let d = dir("mode");
-    let path = d.join("a.figcraft");
+    let path = d.join("a.free-fig");
     std::fs::write(&path, b"old").unwrap();
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
     write_file_atomic(&path, b"new").unwrap();

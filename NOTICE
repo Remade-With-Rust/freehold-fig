@@ -3,9 +3,7 @@ Copyright (c) 2026 ArtCraft Team and the FigCraft contributors.
 Licensed under the MIT License or the Apache License, Version 2.0, at your option
 (LICENSE-MIT, LICENSE-APACHE).
 
-The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
-not open source and are not covered by the license above; their terms are in
-docs/brand/LICENSE-brand.txt.
+Freehold Fig is based on FigCraft by the ArtCraft team. MIT OR Apache-2.0. The ArtCraft name, wordmark and logos, which are trademarks of the ArtCraft Team, were removed from this build.
 
 Third-party material
 
@@ -71,3 +69,11 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+MPL-2.0 dependencies
+--------------------
+imbl and imbl-sized-chunks (the document model's persistent maps) and option-ext (through dirs) are
+licensed under the Mozilla Public License 2.0, unmodified. Their source is on crates.io and at
+https://github.com/jneem/imbl, https://github.com/jneem/imbl-sized-chunks and
+https://github.com/soc/option-ext. The licence is at https://mozilla.org/MPL/2.0/.

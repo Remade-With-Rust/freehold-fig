@@ -181,7 +181,7 @@ impl Recovery {
     /// Copy every document with unsaved changes; `wait`: before returning (after a panic).
     pub fn write(&mut self, s: &Session, wait: bool) {
         for d in &s.docs {
-            let path = self.dir.join(format!("{}.figcraft", d.uid));
+            let path = self.dir.join(format!("{}.free-fig", d.uid));
             let note = path.with_extension(ONLINE);
             if !needs_copy(s, d) {
                 if let Some(mut w) = self.written.remove(&d.uid) {
@@ -238,7 +238,7 @@ impl Recovery {
             let keep = open.contains(uid);
             if !keep {
                 w.join();
-                let _ = std::fs::remove_file(dir.join(format!("{uid}.figcraft")));
+                let _ = std::fs::remove_file(dir.join(format!("{uid}.free-fig")));
                 let _ = std::fs::remove_file(dir.join(format!("{uid}.{ONLINE}")));
             }
             keep
@@ -361,7 +361,7 @@ pub fn recover_all(root: &Path, s: &mut Session) -> Recovered {
     let mut out = Recovered::default();
     let Ok(entries) = std::fs::read_dir(root) else { return out };
     let mut open = |file: &Path, lock: Option<&Arc<File>>, s: &mut Session| {
-        if file.extension().is_none_or(|e| e != "figcraft") {
+        if file.extension().is_none_or(|e| e != "free-fig") {
             return;
         }
         // One of your online files comes back from its server, its copy kept until then.
@@ -412,7 +412,7 @@ pub fn recover_all(root: &Path, s: &mut Session) -> Recovered {
             }
         }
         // The notes go with their copies (one whose copy stays, stays with it).
-        for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == ONLINE) && !f.with_extension("figcraft").exists()) {
+        for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == ONLINE) && !f.with_extension("free-fig").exists()) {
             let _ = std::fs::remove_file(f);
         }
         // Empty now unless a copy couldn't be read, or is kept (its lock held).
