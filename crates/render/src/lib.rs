@@ -1,7 +1,7 @@
 //! The FigCraft renderer.
 //!
 //! [`render_view`] draws a page region at any zoom into a premultiplied RGBA pixmap (the canvas);
-//! [`render_node`] rasterises one node for export at a scale. Everything is CPU (tiny-skia) so it
+//! [`render_node`] rasterises one node for export at a scale. Everything is CPU (rusty_raster) so it
 //! runs identically on desktop, in tests and in the browser.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -27,7 +27,7 @@ pub use dots::Dots;
 pub use draw::{at_layer_depth, layer_depth, node_outline, paint_bounds, stroke_fill, subtree_outline, ts_path};
 pub use export_depth::{ExportDepthError, MAX_EXPORT_DEPTH, check_export_depth};
 pub use retained::{Begun, Retained, Steps, Work};
-pub use tiny_skia::{FillRule, Pixmap};
+pub use rusty_raster::{FillRule, Pixmap};
 
 use figcraft_color::{Color, ColorProfile};
 use figcraft_doc::{Document, ExportFormat, NodeId, NodeKind};
@@ -197,7 +197,7 @@ pub(crate) fn render_band(doc: &Document, page: NodeId, view: &View, opts: &Opti
     if overlap == 0 {
         return part;
     }
-    let own = tiny_skia::IntRect::from_xywh(0, (y0 - top) as i32, view.width.clamp(1, 16_384), h);
+    let own = rusty_raster::IntRect::from_xywh(0, (y0 - top) as i32, view.width.clamp(1, 16_384), h);
     part.zip(own).and_then(|(p, r)| p.clone_rect(r))
 }
 

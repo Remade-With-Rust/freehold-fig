@@ -8,7 +8,7 @@
 
 use figcraft_doc::Blur;
 use figcraft_geom::{Affine, Point};
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::fx;
 
@@ -133,7 +133,7 @@ pub fn progressive(p: &mut Pixmap, s0: f64, s1: f64, a: Point, b: Point) {
         let reach = (s * 3.0).ceil() as u32 + 3;
         let (cx, cy) = (x0.saturating_sub(reach), y0.saturating_sub(reach));
         let (cw, ch) = ((x1 + reach + 1).min(w) - cx, (y1 + reach + 1).min(h) - cy);
-        let Some(mut level) = tiny_skia::IntRect::from_xywh(cx as i32, cy as i32, cw, ch).and_then(|r| p.clone_rect(r)) else { continue };
+        let Some(mut level) = rusty_raster::IntRect::from_xywh(cx as i32, cy as i32, cw, ch).and_then(|r| p.clone_rect(r)) else { continue };
         fx::blur(&mut level, *s);
         let ld = level.data();
         let row = cw as usize * 4;

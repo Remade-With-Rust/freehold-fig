@@ -7,7 +7,7 @@
 
 use figcraft_doc::{Noise, NoiseMode, Texture};
 use figcraft_geom::Affine;
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 /// A well-mixed 64-bit hash of a grain cell.
 fn hash(ix: i64, iy: i64, seed: u32) -> u64 {

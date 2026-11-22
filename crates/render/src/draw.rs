@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use figcraft_color::{BlendMode, Paint, PaintKind};
 use figcraft_doc::{Document, EffectKind, Node, NodeId, NodeKind, StrokeAlign, StrokeJoin};
 use figcraft_geom::{Affine, BezPath, Rect, Shape};
-use tiny_skia::{FillRule, FilterQuality, IntRect, Mask, MaskType, Pixmap, PixmapPaint, Transform};
+use rusty_raster::{FillRule, FilterQuality, IntRect, Mask, MaskType, Pixmap, PixmapPaint, Transform};
 
 use crate::backdrop::{self, Under};
 use crate::boolean::{PathCache, locked};
@@ -104,10 +104,10 @@ pub fn ts_transform(a: Affine) -> Transform {
     Transform::from_row(c[0] as f32, c[1] as f32, c[2] as f32, c[3] as f32, c[4] as f32, c[5] as f32)
 }
 
-/// kurbo path → tiny-skia path (None when empty or degenerate).
-pub fn ts_path(p: &BezPath) -> Option<tiny_skia::Path> {
+/// kurbo path → rusty_raster path (None when empty or degenerate).
+pub fn ts_path(p: &BezPath) -> Option<rusty_raster::Path> {
     use figcraft_geom::kurbo::PathEl;
-    let mut b = tiny_skia::PathBuilder::new();
+    let mut b = rusty_raster::PathBuilder::new();
     for el in p.elements() {
         match *el {
             PathEl::MoveTo(p) => b.move_to(p.x as f32, p.y as f32),
@@ -130,14 +130,24 @@ fn pixels_when_magnified(prep: Prepared, device_scale: f64) -> Prepared {
     Prepared::Pattern { pixmap, mode, quality, opacity, transform }
 }
 
-fn fill_with(pix: &mut Pixmap, path: &tiny_skia::Path, paints: &[Paint], w: f64, h: f64, xf: Affine, rule: FillRule, ctx: &Ctx, mask: Option<&Mask>) {
+fn fill_with(
+    pix: &mut Pixmap,
+    path: &rusty_raster::Path,
+    paints: &[Paint],
+    w: f64,
+    h: f64,
+    xf: Affine,
+    rule: FillRule,
+    ctx: &Ctx,
+    mask: Option<&Mask>,
+) {
     let scale = xf.determinant().abs().sqrt();
     for p in paints {
         let Some(prep) = prepare_at(p, w, h, scale, ctx.doc, ctx.time, ctx.preview) else { continue };
         let prep = if ctx.magnified_image_pixels && matches!(p.kind, PaintKind::Image(_)) { pixels_when_magnified(prep, scale) } else { prep };
-        let paint = tiny_skia::Paint { shader: prep.shader(), anti_alias: true, blend_mode: ts_blend(p.blend), ..Default::default() };
+        let paint = rusty_raster::Paint { shader: prep.shader(), anti_alias: true, blend_mode: ts_blend(p.blend), ..Default::default() };
         if p.blend == BlendMode::PlusDarker {
-            // No tiny-skia mode: the paint alone over its pixels, then blended in.
+            // No rusty_raster mode: the paint alone over its pixels, then blended in.
             let area = path
                 .bounds()
                 .transform(ts_transform(xf))
@@ -145,7 +155,7 @@ fn fill_with(pix: &mut Pixmap, path: &tiny_skia::Path, paints: &[Paint], w: f64,
             let Some(mut alone) = area.and_then(|r| Pixmap::new(r.width(), r.height())) else { continue };
             let Some(r) = area else { continue };
             let t = ts_transform(Affine::translate((-f64::from(r.x()), -f64::from(r.y()))) * xf);
-            alone.fill_path(path, &tiny_skia::Paint { blend_mode: tiny_skia::BlendMode::SourceOver, ..paint }, rule, t, None);
+            alone.fill_path(path, &rusty_raster::Paint { blend_mode: rusty_raster::BlendMode::SourceOver, ..paint }, rule, t, None);
             crate::paint::composite(pix, (r.x(), r.y()), &alone, 1.0, p.blend);
             continue;
         }
@@ -811,9 +821,9 @@ fn layer_effects(ctx: &Ctx, layer: &mut Pixmap, n: &Node, id: NodeId, lxf: Affin
 }
 
 fn draw_outline(ctx: &Ctx, pix: &mut Pixmap, n: &Node, xf: Affine, depth: usize) {
-    let color = if ctx.outline.light { tiny_skia::Color::WHITE } else { tiny_skia::Color::BLACK };
-    let paint = tiny_skia::Paint { shader: tiny_skia::Shader::SolidColor(color), anti_alias: true, ..Default::default() };
-    let stroke = tiny_skia::Stroke { width: 1.0 / ctx.scale.max(1e-6) as f32, ..Default::default() };
+    let color = if ctx.outline.light { rusty_raster::Color::WHITE } else { rusty_raster::Color::BLACK };
+    let paint = rusty_raster::Paint { shader: rusty_raster::Shader::SolidColor(color), anti_alias: true, ..Default::default() };
+    let stroke = rusty_raster::Stroke { width: 1.0 / ctx.scale.max(1e-6) as f32, ..Default::default() };
     if let Some((path, _)) = node_outline(ctx.doc, n)
         && !matches!(n.kind, NodeKind::Group)
         && let Some(tp) = ts_path(&path)
@@ -917,7 +927,7 @@ fn draw_content(ctx: &Ctx, pix: &mut Pixmap, n: &Node, xf: Affine, depth: usize,
                         Ink::Bitmap(bitmap, place) => blit(pix, bitmap, ts_transform(gxf * *place)),
                         Ink::Layer(path, rgba) => {
                             if let Some(tp) = ts_path(path) {
-                                let mut paint = tiny_skia::Paint::default();
+                                let mut paint = rusty_raster::Paint::default();
                                 paint.set_color_rgba8(rgba[0], rgba[1], rgba[2], rgba[3]);
                                 paint.anti_alias = true;
                                 pix.fill_path(&tp, &paint, FillRule::Winding, ts_transform(gxf), None);
@@ -1044,7 +1054,7 @@ fn mask_pixels(ctx: &Ctx, m: &Node, (w, h): (u32, u32), xf: Affine, depth: usize
         if let Some((outline, rule)) = subtree_outline(ctx.doc, &m2, depth + 1)
             && let Some(path) = ts_path(&outline)
         {
-            let mut paint = tiny_skia::Paint::default();
+            let mut paint = rusty_raster::Paint::default();
             paint.set_color_rgba8(255, 255, 255, 255);
             paint.anti_alias = true;
             mask_px.fill_path(&path, &paint, rule, ts_transform(mxf), None);
@@ -1139,8 +1149,8 @@ enum Ink {
 /// Draw a colour bitmap (premultiplied RGBA) under a transform, sampled smoothly when the
 /// transform scales it.
 fn blit(pix: &mut Pixmap, bitmap: &figcraft_text::ColorBitmap, transform: Transform) {
-    let Some(image) = tiny_skia::PixmapRef::from_bytes(&bitmap.rgba, bitmap.width, bitmap.height) else { return };
-    let paint = PixmapPaint { quality: tiny_skia::FilterQuality::Bilinear, ..Default::default() };
+    let Some(image) = rusty_raster::PixmapRef::from_bytes(&bitmap.rgba, bitmap.width, bitmap.height) else { return };
+    let paint = PixmapPaint { quality: rusty_raster::FilterQuality::Bilinear, ..Default::default() };
     pix.draw_pixmap(0, 0, image, &paint, transform, None);
 }
 

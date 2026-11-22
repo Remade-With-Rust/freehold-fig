@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use figcraft_color::ColorProfile;
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use super::*;
 
@@ -75,7 +75,7 @@ fn an_image_past_the_side_limit_is_drawn_downscaled() {
     let p = images::decode(&png(16_385, 4)).unwrap();
     assert_eq!(p.width(), 16_384);
     assert!(p.height() >= 1 && p.height() <= 4);
-    assert!(p.pixels().iter().all(|c| c.alpha() == 255));
+    assert!(p.pixels().all(|c| c.alpha() == 255));
     let p = images::decode(&png(4, 18_078)).unwrap();
     assert_eq!(p.height(), 16_384);
     assert!(p.width() >= 1 && p.width() <= 4);

@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use figcraft_color::{Paint, PaintKind};
 use figcraft_doc::{Document, EffectKind, Node, NodeKind, SPREAD_MITER_LIMIT, Shadow};
 use figcraft_geom::{Affine, BezPath};
-use tiny_skia::{FillRule, Pixmap, PixmapPaint, Transform};
+use rusty_raster::{FillRule, Pixmap, PixmapPaint, Transform};
 
 use crate::draw::{hash_path, node_outline, stroke_area, stroke_rule, ts_path, ts_transform};
 use crate::fx;
@@ -91,15 +91,15 @@ fn outlines(doc: &Document, n: &Node, fill_counts: fn(&Paint) -> bool) -> Option
 }
 
 /// Cache of spread bands: (outline, width, direction, resolution) → the stroked band.
-fn band_cache() -> &'static Mutex<HashMap<u64, Option<Arc<tiny_skia::Path>>>> {
-    static C: OnceLock<Mutex<HashMap<u64, Option<Arc<tiny_skia::Path>>>>> = OnceLock::new();
+fn band_cache() -> &'static Mutex<HashMap<u64, Option<Arc<rusty_raster::Path>>>> {
+    static C: OnceLock<Mutex<HashMap<u64, Option<Arc<rusty_raster::Path>>>>> = OnceLock::new();
     C.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
 /// The band within `half` of `path`'s outline, mitred at corners, in local space. Shrinking first
 /// resolves overlapping non-zero contours (overlapping glyph parts, vector regions), whose inner
 /// edges aren't outline and must not be cut away.
-fn band(path: &BezPath, rule: FillRule, half: f64, shrink: bool, res: f32) -> Option<Arc<tiny_skia::Path>> {
+fn band(path: &BezPath, rule: FillRule, half: f64, shrink: bool, res: f32) -> Option<Arc<rusty_raster::Path>> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     hash_path(path, &mut h);
     (rule == FillRule::EvenOdd, half.to_bits(), shrink, res.to_bits()).hash(&mut h);
@@ -108,11 +108,11 @@ fn band(path: &BezPath, rule: FillRule, half: f64, shrink: bool, res: f32) -> Op
         return b.clone();
     }
     let simplified = (shrink && rule == FillRule::Winding).then(|| figcraft_pathops::simplify(path).ok()).flatten();
-    let stroke = tiny_skia::Stroke {
+    let stroke = rusty_raster::Stroke {
         width: (half * 2.0) as f32,
-        line_join: tiny_skia::LineJoin::Miter,
+        line_join: rusty_raster::LineJoin::Miter,
         miter_limit: SPREAD_MITER_LIMIT as f32,
-        line_cap: tiny_skia::LineCap::Butt,
+        line_cap: rusty_raster::LineCap::Butt,
         ..Default::default()
     };
     let made = ts_path(simplified.as_ref().unwrap_or(path)).and_then(|p| p.stroke(&stroke, res)).map(Arc::new);
@@ -124,8 +124,13 @@ fn band(path: &BezPath, rule: FillRule, half: f64, shrink: bool, res: f32) -> Op
     made
 }
 
-fn white(blend: tiny_skia::BlendMode) -> tiny_skia::Paint<'static> {
-    tiny_skia::Paint { shader: tiny_skia::Shader::SolidColor(tiny_skia::Color::WHITE), anti_alias: true, blend_mode: blend, ..Default::default() }
+fn white(blend: rusty_raster::BlendMode) -> rusty_raster::Paint<'static> {
+    rusty_raster::Paint {
+        shader: rusty_raster::Shader::SolidColor(rusty_raster::Color::WHITE),
+        anti_alias: true,
+        blend_mode: blend,
+        ..Default::default()
+    }
 }
 
 /// The coverage of `outlines` grown (`spread > 0`) or shrunk (`spread < 0`) by `spread` local
@@ -133,7 +138,7 @@ fn white(blend: tiny_skia::BlendMode) -> tiny_skia::Paint<'static> {
 pub fn spread_alpha(outlines: &[Outline], spread: f64, xf: Affine, w: u32, h: u32) -> Option<Pixmap> {
     let mut p = Pixmap::new(w, h)?;
     let t = ts_transform(xf);
-    let fill = white(tiny_skia::BlendMode::SourceOver);
+    let fill = white(rusty_raster::BlendMode::SourceOver);
     for (path, rule) in outlines {
         if let Some(tp) = ts_path(path) {
             p.fill_path(&tp, &fill, *rule, t, None);
@@ -146,9 +151,9 @@ pub fn spread_alpha(outlines: &[Outline], spread: f64, xf: Affine, w: u32, h: u3
         return Some(p);
     }
     // Curves flatten for the pixel size, bucketed to powers of two so zooming reuses bands.
-    let res = tiny_skia::PathStroker::compute_resolution_scale(&t);
+    let res = rusty_raster::PathStroker::compute_resolution_scale(&t);
     let res = if res.is_finite() && res > 0.0 { 2f32.powi(res.log2().ceil().clamp(-8.0, 8.0) as i32) } else { 1.0 };
-    let paint = white(if spread > 0.0 { tiny_skia::BlendMode::SourceOver } else { tiny_skia::BlendMode::Clear });
+    let paint = white(if spread > 0.0 { rusty_raster::BlendMode::SourceOver } else { rusty_raster::BlendMode::Clear });
     for (path, rule) in outlines {
         if let Some(b) = band(path, *rule, half, spread < 0.0, res) {
             p.fill_path(&b, &paint, FillRule::Winding, t, None);
@@ -278,7 +283,7 @@ fn inner_from(mut big: Pixmap, pad: u32, cover: &Pixmap, scale: f64, s: &Shadow)
         -pad,
         -pad,
         big.as_ref(),
-        &PixmapPaint { blend_mode: tiny_skia::BlendMode::Source, ..Default::default() },
+        &PixmapPaint { blend_mode: rusty_raster::BlendMode::Source, ..Default::default() },
         Transform::identity(),
         None,
     );

@@ -4,7 +4,7 @@
 use figcraft_color::{Color, Paint};
 use figcraft_doc::{Document, Effect, EffectKind, Glass, NodeId, NodeKind};
 use figcraft_geom::Affine;
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::{Options, View, render_view_single};
 
@@ -53,7 +53,7 @@ fn cut_diffs(d: &Document, p: NodeId) -> Vec<(u32, (u8, usize))> {
             let top = cut - margin;
             let v = View { origin: (0.0, f64::from(top) / 2.0), scale: 2.0, width: 2400, height: 400 + 2 * margin };
             let part = render_view_single(d, p, &v, &opts).unwrap();
-            let kept = part.clone_rect(tiny_skia::IntRect::from_xywh(0, margin as i32, 2400, 400).unwrap()).unwrap();
+            let kept = part.clone_rect(rusty_raster::IntRect::from_xywh(0, margin as i32, 2400, 400).unwrap()).unwrap();
             (cut, diff_rows(&full, cut, &kept))
         })
         .collect()

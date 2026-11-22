@@ -1,7 +1,7 @@
 //! Raster effects on premultiplied RGBA8 pixmaps: blur (3× box ≈ Gaussian), dilate/erode (spread),
 //! alpha extraction and tinting.
 
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 /// Box radii for three passes approximating a Gaussian of `sigma` (Kovesi).
 fn box_sizes(sigma: f64) -> [usize; 3] {
@@ -286,7 +286,7 @@ pub(crate) fn overlap_rows(dst: &mut Pixmap, at: (i32, i32), src: &Pixmap, mut f
 
 /// Composite `src` at `opacity` onto `dst` (top-left at `at`) with plus-darker (linear burn:
 /// `max(0, backdrop + source - 1)`, through the W3C general compositing formula), which
-/// tiny-skia lacks.
+/// rusty_raster lacks.
 pub fn plus_darker(dst: &mut Pixmap, at: (i32, i32), src: &Pixmap, opacity: f32) {
     let o = if opacity.is_finite() { opacity.clamp(0.0, 1.0) } else { 0.0 };
     overlap_rows(dst, at, src, |dp, sp, _, _| {

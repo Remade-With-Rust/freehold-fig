@@ -27,7 +27,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use figcraft_doc::{Glass, Node, NodeKind};
 use figcraft_geom::kurbo::Shape as _;
 use figcraft_geom::{Affine, Point};
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::backdrop::EffectFrame;
 use crate::fx;
@@ -729,7 +729,7 @@ fn whole_shape(shape: &Outline, xf: Affine, m: u32, r: usize) -> Option<(Arc<Edg
     }
     let mut hasher = DefaultHasher::new();
     crate::draw::hash_path(&shape.0, &mut hasher);
-    matches!(shape.1, tiny_skia::FillRule::EvenOdd).hash(&mut hasher);
+    matches!(shape.1, rusty_raster::FillRule::EvenOdd).hash(&mut hasher);
     let key = ShapeKey { path: hasher.finish(), linear: [a, b, c, d].map(f64::to_bits), frac, margin, r };
     let compute = || {
         // Rastered against the shape's own bounds (not the window), so the margin can't move a
@@ -1035,13 +1035,13 @@ mod tests {
         assert!(on[0] > on[1] && on[1] > on[2], "{on:?}");
         assert!((on[1] - one[1]).abs() < 1e-3, "green stays centred on the move: {on:?} vs {one:?}");
         let mut flat = Pixmap::new(40, 1).unwrap();
-        flat.fill(tiny_skia::Color::from_rgba8(90, 120, 200, 255));
+        flat.fill(rusty_raster::Color::from_rgba8(90, 120, 200, 255));
         let f = dispersed(&flat, 10.5, 0.5, 8.0, 0.0, 1.0);
         assert!(f.iter().zip([90.0, 120.0, 200.0, 255.0]).all(|(a, b)| (a - b).abs() < 1e-3), "{f:?}");
         // One white pixel on black: only the weighted steps that reach it pick it up, red and green
         // from opposite ends of their windows (the same amount), blue none.
         let mut impulse = Pixmap::new(40, 1).unwrap();
-        impulse.fill(tiny_skia::Color::BLACK);
+        impulse.fill(rusty_raster::Color::BLACK);
         impulse.data_mut()[20 * 4..21 * 4].copy_from_slice(&[255, 255, 255, 255]);
         let spread = dispersed(&impulse, 10.5, 0.5, 8.0, 0.0, 1.0);
         assert!((spread[0] - 33.392857).abs() < 1e-3 && (spread[1] - 33.392857).abs() < 1e-3, "{spread:?}");
@@ -1051,9 +1051,9 @@ mod tests {
     /// A `w` × `h` coverage with the rectangles `rects` (x, y, width, height) filled.
     fn coverage(w: u32, h: u32, rects: &[(f32, f32, f32, f32)]) -> Pixmap {
         let mut p = Pixmap::new(w, h).unwrap();
-        let paint = tiny_skia::Paint { shader: tiny_skia::Shader::SolidColor(tiny_skia::Color::WHITE), ..Default::default() };
+        let paint = rusty_raster::Paint { shader: rusty_raster::Shader::SolidColor(rusty_raster::Color::WHITE), ..Default::default() };
         for (x, y, rw, rh) in rects {
-            p.fill_rect(tiny_skia::Rect::from_xywh(*x, *y, *rw, *rh).unwrap(), &paint, tiny_skia::Transform::identity(), None);
+            p.fill_rect(rusty_raster::Rect::from_xywh(*x, *y, *rw, *rh).unwrap(), &paint, rusty_raster::Transform::identity(), None);
         }
         p
     }
@@ -1086,7 +1086,7 @@ mod tests {
     fn a_shape_too_big_to_keep_bends_along_its_normals() {
         // A small shape fits whole with a core's margin; one wider than the kept-shape limit
         // doesn't, at this zoom or with this margin, wherever it sits.
-        let shape = |w: f64, h: f64| -> Outline { (figcraft_geom::kurbo::Rect::new(0.0, 0.0, w, h).to_path(0.1), tiny_skia::FillRule::Winding) };
+        let shape = |w: f64, h: f64| -> Outline { (figcraft_geom::kurbo::Rect::new(0.0, 0.0, w, h).to_path(0.1), rusty_raster::FillRule::Winding) };
         assert!(fits_whole(&shape(200.0, 120.0), Affine::translate((10.5, 3.0)), 64));
         assert!(!fits_whole(&shape(4000.0, 3000.0), Affine::translate((10.5, 3.0)), 64));
         assert!(!fits_whole(&shape(200.0, 120.0), Affine::scale(40.0), 64));
@@ -1178,7 +1178,7 @@ mod tests {
             let bend = bend_at(i as f32 * 0.25, 20.0, 1.0, 1.0);
             for at in 0..40 {
                 let mut impulse = Pixmap::new(40, 1).unwrap();
-                impulse.fill(tiny_skia::Color::BLACK);
+                impulse.fill(rusty_raster::Color::BLACK);
                 impulse.data_mut()[at * 4..at * 4 + 4].copy_from_slice(&[255, 255, 255, 255]);
                 let s = dispersed(&impulse, 0.5, 0.5, bend, 0.0, k);
                 if s[0].max(s[1]).max(s[2]) > 0.0 {
@@ -1193,9 +1193,9 @@ mod tests {
     #[test]
     fn distance_of_a_square() {
         let mut p = Pixmap::new(21, 21).unwrap();
-        let r = tiny_skia::Rect::from_xywh(5.0, 5.0, 11.0, 11.0).unwrap();
-        let paint = tiny_skia::Paint { shader: tiny_skia::Shader::SolidColor(tiny_skia::Color::WHITE), ..Default::default() };
-        p.fill_rect(r, &paint, tiny_skia::Transform::identity(), None);
+        let r = rusty_raster::Rect::from_xywh(5.0, 5.0, 11.0, 11.0).unwrap();
+        let paint = rusty_raster::Paint { shader: rusty_raster::Shader::SolidColor(rusty_raster::Color::WHITE), ..Default::default() };
+        p.fill_rect(r, &paint, rusty_raster::Transform::identity(), None);
         let d = inside_distance(&p);
         // Outside: 0. The centre pixel (10, 10) is 5.5 px from each edge.
         assert_eq!(d[0], 0.0);

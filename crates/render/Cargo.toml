@@ -3,7 +3,7 @@ name = "figcraft-render"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft renderer: the scene graph to pixels on tiny-skia (fills, gradients, images, aligned strokes, shadows, blurs, masks, blend modes, text)"
+description = "FigCraft renderer: the scene graph to pixels on rusty_raster (fills, gradients, images, aligned strokes, shadows, blurs, masks, blend modes, text)"
 
 [lints]
 workspace = true
@@ -16,7 +16,7 @@ figcraft-format = { workspace = true }
 figcraft-text = { workspace = true }
 figcraft-pathops = { workspace = true }
 figcraft-picture = { workspace = true }
-tiny-skia = { workspace = true }
+rusty_raster = { workspace = true }
 image = { workspace = true }
 moxcms = { workspace = true }
 # PNG colour chunks (sRGB, gAMA, cHRM) of placed images.

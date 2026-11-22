@@ -157,7 +157,8 @@ fn pattern(cx: &mut Ctx, pat: &usvg::Pattern, t: Target) -> Option<Paint> {
         let (w, h) = t.size;
         let same = |mode: ImageScaleMode| {
             let ts = figcraft_render::paint::image_transform(&ImagePaint { scale_mode: mode, ..ip.clone() }, iw, ih, w, h);
-            let k = xf(ts).as_coeffs();
+            // The renderer's transform is rusty_raster's, not usvg's (tiny-skia-path's): same fields.
+            let k = Affine::new([ts.sx, ts.ky, ts.kx, ts.sy, ts.tx, ts.ty].map(f64::from)).as_coeffs();
             m.as_coeffs().iter().zip(k).all(|(a, b)| (a - b).abs() <= 1e-3 * (1.0 + a.abs()))
         };
         if let Some(mode) = [ImageScaleMode::Fill, ImageScaleMode::Fit].into_iter().find(|m| same(*m)) {

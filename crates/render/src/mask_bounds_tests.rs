@@ -5,7 +5,7 @@
 use figcraft_color::{Color, Paint};
 use figcraft_doc::{Document, Effect, EffectKind, MaskType, NodeId, NodeKind, Shadow};
 use figcraft_geom::Affine;
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::draw::WHOLE_MASK_AREA;
 use crate::layer_budget::{BUDGET, within};

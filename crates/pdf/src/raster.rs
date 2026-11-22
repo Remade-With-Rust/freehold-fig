@@ -1,4 +1,4 @@
-//! Rasterised parts: effects (shadows, blurs, noise, texture) drawn by the tiny-skia renderer
+//! Rasterised parts: effects (shadows, blurs, noise, texture) drawn by the rusty_raster renderer
 //! and placed as images in page space.
 //!
 //! - Nodes with a layer blur, noise or texture are rendered whole (`figcraft_render`) and placed

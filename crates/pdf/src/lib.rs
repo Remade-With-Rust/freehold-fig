@@ -1,6 +1,6 @@
 //! PDF export (vector, via krilla).
 //!
-//! The walk mirrors the SVG exporter and the tiny-skia renderer: every node is drawn in page space
+//! The walk mirrors the SVG exporter and the rusty_raster renderer: every node is drawn in page space
 //! (the PDF page's origin is the top-left of the exported bounds).
 //!
 //! What stays vector:

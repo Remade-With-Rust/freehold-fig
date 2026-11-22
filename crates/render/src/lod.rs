@@ -18,7 +18,7 @@
 use figcraft_color::{BlendMode, Paint, PaintKind};
 use figcraft_doc::{Document, ListStyle, Node, NodeKind, StrokeAlign, TextAutoResize, TextData};
 use figcraft_geom::{Affine, Rect};
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::draw::{Ctx, ts_transform};
 
@@ -300,12 +300,12 @@ fn fill_local(pix: &mut Pixmap, r: Rect, xf: Affine, color: [f32; 4]) {
         return;
     }
     let (Some(rect), Some(c)) = (
-        tiny_skia::Rect::from_ltrb(r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32),
-        tiny_skia::Color::from_rgba(color[0], color[1], color[2], color[3]),
+        rusty_raster::Rect::from_ltrb(r.x0 as f32, r.y0 as f32, r.x1 as f32, r.y1 as f32),
+        rusty_raster::Color::from_rgba(color[0], color[1], color[2], color[3]),
     ) else {
         return;
     };
-    let paint = tiny_skia::Paint { shader: tiny_skia::Shader::SolidColor(c), anti_alias: true, ..Default::default() };
+    let paint = rusty_raster::Paint { shader: rusty_raster::Shader::SolidColor(c), anti_alias: true, ..Default::default() };
     pix.fill_rect(rect, &paint, ts_transform(xf), None);
 }
 

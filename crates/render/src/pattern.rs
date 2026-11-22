@@ -7,7 +7,7 @@ use std::sync::Arc;
 use figcraft_color::{PatternCell, PatternPaint};
 use figcraft_doc::{Document, NodeId};
 use figcraft_geom::Affine;
-use tiny_skia::{FilterQuality, Pixmap, SpreadMode, Transform};
+use rusty_raster::{FilterQuality, Pixmap, SpreadMode, Transform};
 
 use crate::draw::{Bounds, Ctx, draw_node};
 use crate::paint::Prepared;

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use figcraft_doc::{Document, EffectKind, NodeId, NodeKind};
 use figcraft_geom::Rect;
-use tiny_skia::{IntRect, Pixmap, PixmapPaint, Transform};
+use rusty_raster::{IntRect, Pixmap, PixmapPaint, Transform};
 
 use crate::{Options, View, draw, render_view};
 
@@ -561,7 +561,7 @@ fn render_into(frame: FrameRender<'_>, d: &Px, margin: i64, pix: &mut Pixmap) ->
         u32::try_from(d.y1 - d.y0).ok()?,
     )?;
     let inner = part.clone_rect(inner)?;
-    let copy = PixmapPaint { blend_mode: tiny_skia::BlendMode::Source, ..Default::default() };
+    let copy = PixmapPaint { blend_mode: rusty_raster::BlendMode::Source, ..Default::default() };
     pix.draw_pixmap(i32::try_from(d.x0).ok()?, i32::try_from(d.y0).ok()?, inner.as_ref(), &copy, Transform::identity(), None);
     Some(())
 }

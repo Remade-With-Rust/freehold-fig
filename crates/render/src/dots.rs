@@ -4,7 +4,7 @@
 //! up. Nothing is allocated per mark.
 
 use figcraft_color::Color;
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::View;
 

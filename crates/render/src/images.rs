@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use figcraft_color::{ColorProfile, ImageFilters, PaintKind};
 use figcraft_doc::{Document, ImageData, NodeId};
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 /// Image, filters, colour profile and the largest side it was decoded at.
 pub(crate) type Key = (String, [i32; 7], ColorProfile, u32);
@@ -143,7 +143,7 @@ pub(crate) fn opaque(hash: &str, pm: &Pixmap) -> bool {
     if let Some(o) = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(hash) {
         return *o;
     }
-    let o = pm.pixels().iter().all(|p| p.alpha() == u8::MAX);
+    let o = pm.pixels().all(|p| p.alpha() == u8::MAX);
     let mut c = c.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if c.len() > 4096 {
         c.clear();
@@ -423,7 +423,7 @@ pub fn dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 /// `pm` with a transparent 1-pixel border.
 pub fn pad(pm: &Pixmap) -> Option<Pixmap> {
     let mut out = Pixmap::new(pm.width() + 2, pm.height() + 2)?;
-    out.draw_pixmap(1, 1, pm.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+    out.draw_pixmap(1, 1, pm.as_ref(), &rusty_raster::PixmapPaint::default(), rusty_raster::Transform::identity(), None);
     Some(out)
 }
 

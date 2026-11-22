@@ -11,7 +11,7 @@
 
 use figcraft_doc::{Document, EffectKind, Node, NodeId, NodeKind};
 use figcraft_geom::{Affine, Rect};
-use tiny_skia::{Mask, Pixmap, PixmapPaint, Transform};
+use rusty_raster::{Mask, Pixmap, PixmapPaint, Transform};
 
 use crate::shadow::{Outline, spread_alpha};
 
@@ -86,7 +86,7 @@ pub fn backdrop(pix: &Pixmap, under: Option<&Under>, x: i32, y: i32, w: u32, h: 
 /// The `w` × `h` pixels of `pix` at `(x, y)` (transparent past its edges).
 fn copy_rect(pix: &Pixmap, x: i32, y: i32, w: u32, h: u32) -> Option<Pixmap> {
     let mut part = Pixmap::new(w, h)?;
-    let copy = PixmapPaint { blend_mode: tiny_skia::BlendMode::Source, ..Default::default() };
+    let copy = PixmapPaint { blend_mode: rusty_raster::BlendMode::Source, ..Default::default() };
     part.draw_pixmap(x.checked_neg()?, y.checked_neg()?, pix.as_ref(), &copy, Transform::identity(), None);
     Some(part)
 }
@@ -152,7 +152,7 @@ pub fn effects(n: &Node, frame: EffectFrame<'_>) -> Option<Pixmap> {
                 let mut b = back.clone();
                 crate::blur::apply(&mut b, blur, (n.width, n.height), Affine::translate((f64::from(pad), f64::from(pad))) * xf, scale);
                 let mut l = Pixmap::new(w, h)?;
-                let copy = PixmapPaint { blend_mode: tiny_skia::BlendMode::Source, ..Default::default() };
+                let copy = PixmapPaint { blend_mode: rusty_raster::BlendMode::Source, ..Default::default() };
                 l.draw_pixmap(-pad_i, -pad_i, b.as_ref(), &copy, Transform::identity(), None);
                 if cov.is_none() {
                     cov = spread_alpha(std::slice::from_ref(shape), 0.0, xf, w, h);

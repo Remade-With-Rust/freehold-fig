@@ -265,7 +265,7 @@ fn a_containers_effects_reach_past_what_its_children_paint() {
         );
         let worst = a.data().iter().zip(b.data()).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0);
         // The export holds all of it: as much paint as the export with room to spare.
-        let ink = |p: Pixmap| p.pixels().iter().map(|c| u64::from(c.alpha())).sum::<u64>();
+        let ink = |p: Pixmap| p.pixels().map(|c| u64::from(c.alpha())).sum::<u64>();
         let (got, all) = (ink(render_node(&d, c, 1.0).unwrap()), ink(render_node(&truth, page_child(&truth), 1.0).unwrap()));
         assert!(worst <= 1, "{why}: the canvas draws {worst} levels off");
         assert!(got * 1000 >= all * 999, "{why}: the export holds {got} of {all} of the paint");
@@ -323,7 +323,7 @@ fn effects_reach_as_far_under_a_scaled_or_turned_transform() {
             render_view_single(&truth, page_of(&truth), &v, &Options::default()).unwrap(),
         );
         let worst = a.data().iter().zip(b.data()).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0);
-        let ink = |p: Pixmap| p.pixels().iter().map(|c| u64::from(c.alpha())).sum::<u64>();
+        let ink = |p: Pixmap| p.pixels().map(|c| u64::from(c.alpha())).sum::<u64>();
         let (got, all) = (ink(render_node(&d, n, 1.0).unwrap()), ink(render_node(&truth, page_child(&truth), 1.0).unwrap()));
         assert!(worst <= 1, "{why}: the canvas draws {worst} levels off");
         assert!(got * 1000 >= all * 999, "{why}: the export holds {got} of {all} of the paint");

@@ -277,7 +277,7 @@ No alpha blockers: the alpha gate in [`roadmap.md`](roadmap.md#alpha-gate) passe
   needs a JS engine and an API shim: **owner decision needed**.
 
 ### 7. CPU canvas where Figma uses the GPU
-- **Missing:** GPU rendering of the canvas. FigCraft renders with tiny-skia on the CPU (banded,
+- **Missing:** GPU rendering of the canvas. FigCraft renders with rusty_raster on the CPU (banded,
   parallel, retained) and shows the image through wgpu. A new zoom can't reuse the retained
   image; when renders from scratch take a frame or more, the whole view is previewed with a
   sixteenth of the pixels first, then refined. With no measure to go by (the first render, another

@@ -16,7 +16,7 @@ figcraft-text = { workspace = true }
 figcraft-render = { workspace = true }
 figcraft-pathops = { workspace = true }
 krilla = { workspace = true }
-tiny-skia = { workspace = true }
+rusty_raster = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 

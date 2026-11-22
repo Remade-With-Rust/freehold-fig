@@ -1,22 +1,22 @@
-//! Paints → tiny-skia shaders, in a node's local space (width × height box).
+//! Paints → rusty_raster shaders, in a node's local space (width × height box).
 
 use std::sync::Arc;
 
 use figcraft_color::{BlendMode, Color, Gradient, GradientKind, ImagePaint, ImageScaleMode, Paint, PaintKind};
 use figcraft_doc::{Document, ImageData};
-use tiny_skia::{FilterQuality, GradientStop, Pixmap, Point, Shader, SpreadMode, Transform};
+use rusty_raster::{FilterQuality, GradientStop, Pixmap, Point, Shader, SpreadMode, Transform};
 
-pub fn ts_color(c: Color) -> tiny_skia::Color {
-    tiny_skia::Color::from_rgba(c.r, c.g, c.b, c.a).unwrap_or(tiny_skia::Color::BLACK)
+pub fn ts_color(c: Color) -> rusty_raster::Color {
+    rusty_raster::Color::from_rgba(c.r, c.g, c.b, c.a).unwrap_or(rusty_raster::Color::BLACK)
 }
 
-pub fn ts_blend(b: BlendMode) -> tiny_skia::BlendMode {
-    use tiny_skia::BlendMode as T;
+pub fn ts_blend(b: BlendMode) -> rusty_raster::BlendMode {
+    use rusty_raster::BlendMode as T;
     match b {
         BlendMode::PassThrough | BlendMode::Normal => T::SourceOver,
         BlendMode::Darken => T::Darken,
         BlendMode::Multiply => T::Multiply,
-        // Plus darker has no tiny-skia mode: `composite` draws it; elsewhere the nearest one.
+        // Plus darker has no rusty_raster mode: `composite` draws it; elsewhere the nearest one.
         BlendMode::PlusDarker => T::Multiply,
         BlendMode::ColorBurn => T::ColorBurn,
         BlendMode::Lighten => T::Lighten,
@@ -40,7 +40,7 @@ pub fn composite(dst: &mut Pixmap, at: (i32, i32), src: &Pixmap, opacity: f32, b
     if blend == BlendMode::PlusDarker {
         crate::fx::plus_darker(dst, at, src, opacity);
     } else {
-        let paint = tiny_skia::PixmapPaint { opacity, blend_mode: ts_blend(blend), ..Default::default() };
+        let paint = rusty_raster::PixmapPaint { opacity, blend_mode: ts_blend(blend), ..Default::default() };
         dst.draw_pixmap(at.0, at.1, src.as_ref(), &paint, Transform::identity(), None);
     }
 }
@@ -69,7 +69,7 @@ impl Prepared {
         match self {
             Prepared::Shader(s) => s.clone(),
             Prepared::Pattern { pixmap, mode, quality, opacity, transform } => {
-                tiny_skia::Pattern::new(pixmap.as_ref().as_ref(), *mode, *quality, *opacity, *transform)
+                rusty_raster::Pattern::new(pixmap.as_ref().as_ref(), *mode, *quality, *opacity, *transform)
             }
         }
     }
@@ -117,12 +117,12 @@ pub fn prepare_at(paint: &Paint, w: f64, h: f64, scale: f64, doc: &Document, tim
             let st = stops(g, op);
             let shader = match g.kind {
                 GradientKind::Linear => {
-                    tiny_skia::LinearGradient::new(Point::from_xy(0.0, 0.0), Point::from_xy(1.0, 0.0), st, SpreadMode::Pad, frame)
+                    rusty_raster::LinearGradient::new(Point::from_xy(0.0, 0.0), Point::from_xy(1.0, 0.0), st, SpreadMode::Pad, frame)
                 }
                 GradientKind::Radial => {
-                    tiny_skia::RadialGradient::new(Point::from_xy(0.0, 0.0), 0.0, Point::from_xy(0.0, 0.0), 1.0, st, SpreadMode::Pad, frame)
+                    rusty_raster::RadialGradient::new(Point::from_xy(0.0, 0.0), 0.0, Point::from_xy(0.0, 0.0), 1.0, st, SpreadMode::Pad, frame)
                 }
-                GradientKind::Angular => tiny_skia::SweepGradient::new(Point::from_xy(0.0, 0.0), 0.0, 360.0, st, SpreadMode::Pad, frame),
+                GradientKind::Angular => rusty_raster::SweepGradient::new(Point::from_xy(0.0, 0.0), 0.0, 360.0, st, SpreadMode::Pad, frame),
                 GradientKind::Diamond => {
                     let pm = diamond_pixmap(g, op)?;
                     // Pattern pixel space (0..256) → unit square (-1..1) → handle frame.

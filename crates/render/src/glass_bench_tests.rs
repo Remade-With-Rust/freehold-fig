@@ -46,7 +46,7 @@ fn view(origin: (f64, f64), scale: f64) -> View {
 fn time(
     d: &mut Document,
     p: NodeId,
-    render: fn(&Document, NodeId, &View, &Options) -> Option<tiny_skia::Pixmap>,
+    render: fn(&Document, NodeId, &View, &Options) -> Option<rusty_raster::Pixmap>,
     mut step: impl FnMut(&mut Document, u32) -> View,
 ) -> f64 {
     let v = step(d, 0);
@@ -89,7 +89,7 @@ fn glass_bench_png() {
     let (d, p, _, _) = scene();
     let _ = render_view(&d, p, &view((0.0, 0.0), 2.0), &Options::default());
     let pix = render_view(&d, p, &view((0.0, 0.0), 2.0), &Options::default()).unwrap();
-    pix.save_png(path).unwrap();
+    std::fs::write(path, crate::encode_png(&pix).unwrap()).unwrap();
 }
 
 #[test]

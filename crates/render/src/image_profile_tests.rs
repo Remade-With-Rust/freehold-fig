@@ -117,7 +117,7 @@ fn pixels(bytes: &[u8], target: ColorProfile) -> Vec<[u8; 4]> {
     let data = ImageData { bytes: Arc::new(bytes.to_vec()), width: 0, height: 0 };
     let hash = format!("icc-test-{:08x}-{}", crc32fast::hash(bytes), bytes.len());
     let p = images::get(&hash, Some(&data), &ImageFilters::default(), target).unwrap();
-    p.pixels().iter().map(|c| c.demultiply()).map(|c| [c.red(), c.green(), c.blue(), c.alpha()]).collect()
+    p.pixels().map(|c| c.demultiply()).map(|c| [c.red(), c.green(), c.blue(), c.alpha()]).collect()
 }
 
 fn apply(m: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {

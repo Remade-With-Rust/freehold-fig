@@ -73,8 +73,9 @@ fn region_paint_space_preserves_gradient_image_and_pattern_placement() {
     let tile = d.create(page, NodeKind::Rectangle, "Tile", 500.0, 500.0, 8.0, 6.0).unwrap();
     d.get_mut(tile).unwrap().fills = vec![Paint::solid(Color::from_hex("F05020").unwrap())];
     let mut image = Pixmap::new(8, 4).unwrap();
-    for (i, pixel) in image.pixels_mut().iter_mut().enumerate() {
-        *pixel = tiny_skia::PremultipliedColorU8::from_rgba((i % 8 * 30) as u8, (i / 8 * 60) as u8, 30, 255).unwrap();
+    // Opaque, so these straight RGBA bytes are already premultiplied.
+    for (i, pixel) in image.pixels_mut().enumerate() {
+        *pixel = [(i % 8 * 30) as u8, (i / 8 * 60) as u8, 30, 255];
     }
     d.images.insert(
         "region-frame-image".into(),
@@ -509,7 +510,7 @@ fn images_are_managed_into_the_file_profile() {
     use figcraft_color::{ColorProfile, ImageScaleMode, Paint};
     let (mut d, _, r) = doc_with_rect(Color::WHITE);
     let mut red = Pixmap::new(4, 4).unwrap();
-    red.fill(tiny_skia::Color::from_rgba8(255, 0, 0, 255));
+    red.fill(rusty_raster::Color::from_rgba8(255, 0, 0, 255));
     d.images.insert("red".into(), figcraft_doc::ImageData { bytes: std::sync::Arc::new(encode_png(&red).unwrap()), width: 4, height: 4 });
     d.get_mut(r).unwrap().fills = vec![Paint::image("red", ImageScaleMode::Fill)];
     let center = |d: &Document| {

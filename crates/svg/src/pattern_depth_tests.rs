@@ -42,7 +42,7 @@ fn red_image(svg: &str) -> bool {
     svg.split("base64,").skip(1).filter_map(|s| s.split('"').next()).any(|b64| {
         let png = base64::engine::general_purpose::STANDARD.decode(b64).unwrap();
         let pix = figcraft_render::images::decode(&png).unwrap();
-        pix.pixels().iter().any(|p| p.red() > 200 && p.green() < 60 && p.alpha() > 200)
+        pix.pixels().any(|p| p.red() > 200 && p.green() < 60 && p.alpha() > 200)
     })
 }
 

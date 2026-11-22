@@ -5,7 +5,7 @@
 
 use figcraft_color::{Color, Paint};
 use figcraft_doc::{Document, Effect, EffectKind, Glass, NodeId, NodeKind};
-use tiny_skia::{PixmapPaint, Transform};
+use rusty_raster::{PixmapPaint, Transform};
 
 use super::*;
 
@@ -156,7 +156,7 @@ fn background_blur_in_a_clipping_frame_inside_a_faded_group() {
     let (frame, blurred) = expected_blurred(&d, f, pane, 1.0);
     let mut want = Pixmap::new(frame.width(), frame.height()).unwrap();
     want.draw_pixmap(0, 0, frame.as_ref(), &PixmapPaint { opacity: 0.25, ..Default::default() }, Transform::identity(), None);
-    let plus = PixmapPaint { opacity: 0.25, blend_mode: tiny_skia::BlendMode::Plus, ..Default::default() };
+    let plus = PixmapPaint { opacity: 0.25, blend_mode: rusty_raster::BlendMode::Plus, ..Default::default() };
     want.draw_pixmap(0, 0, blurred.as_ref(), &plus, Transform::identity(), None);
     let diff = max_diff_in_pane(&got, &want, 1.0);
     assert!(diff <= 3, "differs by {diff}");

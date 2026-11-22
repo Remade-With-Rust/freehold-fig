@@ -54,7 +54,7 @@ fn frames_keep_their_delays_and_loop() {
 fn stills_and_junk_never_animate() {
     let still = gif(&[(RED, 100)], 4, 4);
     assert!(images::decode_frames(&still).is_none(), "one frame is a still");
-    let png = crate::encode_png(&tiny_skia::Pixmap::new(2, 2).unwrap()).unwrap();
+    let png = crate::encode_png(&rusty_raster::Pixmap::new(2, 2).unwrap()).unwrap();
     assert!(images::decode_frames(&png).is_none());
     let moving = gif(&[(RED, 100), (GREEN, 100)], 8, 8);
     for n in 0..moving.len() {
@@ -101,7 +101,7 @@ fn the_first_frame_draws_unless_time_moves_on() {
     let hash = "gif-first-frame".to_string();
     d.images.insert(hash.clone(), data(bytes));
     d.get_mut(id).unwrap().fills = vec![Paint::image(hash, ImageScaleMode::Fill)];
-    let centre = |p: tiny_skia::Pixmap| {
+    let centre = |p: rusty_raster::Pixmap| {
         let c = p.pixel(2, 2).unwrap();
         [c.red(), c.green(), c.blue()]
     };

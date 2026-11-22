@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use figcraft_color::{ImageScaleMode, Paint};
 use figcraft_doc::{Document, ImageData, NodeId, NodeKind};
-use tiny_skia::Pixmap;
+use rusty_raster::Pixmap;
 
 use crate::images::{self, DISPLAY_SIDES, MAX_CACHED_BYTES};
 use crate::{Options, View, render_view};

@@ -42,7 +42,7 @@ pub(super) fn render(d: &Document) -> Pixmap {
     let p = d.first_page().unwrap();
     let kids = d.node(p).unwrap().children.clone();
     let mut pix = Pixmap::new(200, 200).unwrap();
-    pix.fill(tiny_skia::Color::WHITE);
+    pix.fill(rusty_raster::Color::WHITE);
     render_nodes_into(d, &kids, &View { origin: (0.0, 0.0), scale: 1.0, width: 200, height: 200 }, &mut pix);
     pix
 }

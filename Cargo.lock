@@ -1991,8 +1991,8 @@ dependencies = [
  "flate2",
  "krilla",
  "log",
+ "rusty_raster",
  "thiserror 2.0.21",
- "tiny-skia 0.12.0",
 ]
 
 [[package]]
@@ -2036,7 +2036,7 @@ dependencies = [
  "moxcms",
  "rayon",
  "rusty_png",
- "tiny-skia 0.12.0",
+ "rusty_raster",
 ]
 
 [[package]]
@@ -4747,6 +4747,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_raster"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4f5f7c11be9fa41e4b3e7e4be2209b53636baae97c34c31d7e5375f029a8c47"
+
+[[package]]
 name = "rusty_webp"
 version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4833,7 +4839,7 @@ checksum = "b6277f0217056f77f1d8f49f2950ac6c278c0d607c45f5ee99328d792ede24ec"
 dependencies = [
  "log",
  "smithay-client-toolkit 0.19.2",
- "tiny-skia 0.11.4",
+ "tiny-skia",
 ]
 
 [[package]]
@@ -5393,21 +5399,6 @@ dependencies = [
  "cfg-if",
  "log",
  "tiny-skia-path 0.11.4",
-]
-
-[[package]]
-name = "tiny-skia"
-version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47ffee5eaaf5527f630fb0e356b90ebdec84d5d18d937c5e440350f88c5a91ea"
-dependencies = [
- "arrayref",
- "arrayvec",
- "bytemuck",
- "cfg-if",
- "log",
- "png",
- "tiny-skia-path 0.12.0",
 ]
 
 [[package]]
