@@ -4748,9 +4748,9 @@ dependencies = [
 
 [[package]]
 name = "rusty_raster"
-version = "0.1.4"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4f5f7c11be9fa41e4b3e7e4be2209b53636baae97c34c31d7e5375f029a8c47"
+checksum = "91584fd71bd9949d37753503070f9114f17e243793d7a5b86115c6ac48dd6a97"
 
 [[package]]
 name = "rusty_webp"

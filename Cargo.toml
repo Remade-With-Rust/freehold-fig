@@ -79,7 +79,8 @@ postcard = { version = "1", default-features = false, features = ["alloc"] }
 # rendering / formats
 # Anti-aliased rasterising (crates/render, crates/pdf): rusty_raster, the house pure-Rust rasteriser with
 # tiny-skia 0.12's API (Freehold Fig round). No default features: figcraft-picture encodes PNG.
-rusty_raster = { version = "0.1.4", default-features = false }
+# 0.1.7: rusty_svgtree 0.2.0 needs it (one copy in the lock).
+rusty_raster = { version = "0.1.7", default-features = false }
 # The pixel container, and the codecs no house crate covers (BMP, TIFF). PNG, JPEG, GIF and WebP go
 # through figcraft-picture; `jpeg` (zune-jpeg) stays only for JPEGs with a bad Huffman code, which
 # zune-jpeg conceals and Fig never read through rusty_jpeg. Tests that write fixtures with `image`
