@@ -8,13 +8,16 @@ use figcraft_color::{Color, ColorStop, Gradient, GradientKind, ImagePaint, Image
 use figcraft_doc::{Document, NodeKind};
 use figcraft_geom::{Affine, Point, Rect, Vec2};
 
+use rusty_svgtree as svgtree;
+use rusty_svgtree::rusty_raster::SpreadMode;
+
 use super::shape::length_scale;
 use super::{Ctx, add_image, children, finite, xf};
 
 /// Most periods a reflected or repeated gradient is unrolled into (more pads instead).
 const MAX_PERIODS: f64 = 32.0;
 
-pub(crate) fn color(c: usvg::Color, alpha: f32) -> Color {
+pub(crate) fn color(c: svgtree::Color, alpha: f32) -> Color {
     Color::new(f32::from(c.red) / 255.0, f32::from(c.green) / 255.0, f32::from(c.blue) / 255.0, alpha.clamp(0.0, 1.0))
 }
 
@@ -33,48 +36,50 @@ impl Target {
     }
 }
 
-/// A usvg paint with `opacity`, for a layer at `t`. `None` when it paints nothing.
-pub(crate) fn paint(cx: &mut Ctx, p: &usvg::Paint, opacity: f32, t: Target) -> Option<Paint> {
+/// An SVG paint with `opacity`, for a layer at `t`. `None` when it paints nothing.
+pub(crate) fn paint(cx: &mut Ctx, p: &svgtree::Paint, opacity: f32, t: Target) -> Option<Paint> {
     let mut out = match p {
-        usvg::Paint::Color(c) => Paint::solid(color(*c, 1.0)),
-        usvg::Paint::LinearGradient(g) => {
-            let m = t.to_node * xf(g.transform());
-            let (p1, p2) = (Point::new(f64::from(g.x1()), f64::from(g.y1())), Point::new(f64::from(g.x2()), f64::from(g.y2())));
+        svgtree::Paint::Color(c) => Paint::solid(color(*c, 1.0)),
+        svgtree::Paint::LinearGradient(g) => {
+            let m = t.to_node * xf(g.base().transform());
+            let (x1, y1, x2, y2) = g.points();
+            let (p1, p2) = (Point::new(f64::from(x1), f64::from(y1)), Point::new(f64::from(x2), f64::from(y2)));
             let d = p2 - p1;
             // Colour is constant across the perpendicular in gradient space: that's the third handle.
             let frame = [m * p1, m * p2, m * (p1 + Vec2::new(-d.y, d.x))];
-            Paint::gradient(spread(GradientKind::Linear, frame, stops(g.stops()), g.spread_method(), t)?)
+            Paint::gradient(spread(GradientKind::Linear, frame, stops(g.base().stops()), g.base().spread_method(), t)?)
         }
-        usvg::Paint::RadialGradient(g) => {
-            let m = t.to_node * xf(g.transform());
-            let r = f64::from(g.r().get());
+        svgtree::Paint::RadialGradient(g) => {
+            let m = t.to_node * xf(g.base().transform());
+            let r = f64::from(g.circle().2);
             // The focal point is the brightest spot: centre the gradient there.
-            let c = Point::new(f64::from(g.fx()), f64::from(g.fy()));
+            let (fx, fy, _) = g.focal();
+            let c = Point::new(f64::from(fx), f64::from(fy));
             let frame = [m * c, m * (c + Vec2::new(r, 0.0)), m * (c + Vec2::new(0.0, r))];
-            Paint::gradient(spread(GradientKind::Radial, frame, stops(g.stops()), g.spread_method(), t)?)
+            Paint::gradient(spread(GradientKind::Radial, frame, stops(g.base().stops()), g.base().spread_method(), t)?)
         }
-        usvg::Paint::Pattern(pat) => pattern(cx, pat, t)?,
+        svgtree::Paint::Pattern(pat) => pattern(cx, pat, t)?,
     };
     out.opacity *= opacity.clamp(0.0, 1.0);
     Some(out)
 }
 
-fn stops(s: &[usvg::Stop]) -> Vec<ColorStop> {
-    s.iter().map(|s| ColorStop { position: s.offset().get(), color: color(s.color(), s.opacity().get()) }).collect()
+fn stops(s: &[svgtree::Stop]) -> Vec<ColorStop> {
+    s.iter().map(|s| ColorStop { position: s.offset(), color: color(s.color(), s.opacity()) }).collect()
 }
 
 /// The gradient with handles `frame` (node space: origin, the `u = 1` end, the `v = 1` end), its
 /// spread unrolled over the layer's box.
-fn spread(kind: GradientKind, frame: [Point; 3], stops: Vec<ColorStop>, method: usvg::SpreadMethod, t: Target) -> Option<Gradient> {
+fn spread(kind: GradientKind, frame: [Point; 3], stops: Vec<ColorStop>, method: SpreadMode, t: Target) -> Option<Gradient> {
     let [o, a, b] = frame;
     if ![o, a, b].iter().all(|p| p.x.is_finite() && p.y.is_finite()) || stops.is_empty() {
         return None;
     }
     let (lo, hi) = match method {
-        usvg::SpreadMethod::Pad => (0.0, 1.0),
+        SpreadMode::Pad => (0.0, 1.0),
         _ => periods(kind, frame, t).unwrap_or((0.0, 1.0)),
     };
-    let reflect = method == usvg::SpreadMethod::Reflect;
+    let reflect = method == SpreadMode::Reflect;
     let mut all = Vec::new();
     let n = hi - lo;
     let mut k = lo;
@@ -116,7 +121,7 @@ const MAX_TILE: f64 = 2048.0;
 
 /// A pattern as an image paint (see the module docs). `None` when it shows nothing or can't be
 /// placed (a rotated, skewed or spaced-out repeating image).
-fn pattern(cx: &mut Ctx, pat: &usvg::Pattern, t: Target) -> Option<Paint> {
+fn pattern(cx: &mut Ctx, pat: &svgtree::Pattern, t: Target) -> Option<Paint> {
     let r = pat.rect();
     let (rw, rh) = (f64::from(r.width()), f64::from(r.height()));
     let tile = t.to_node * xf(pat.transform()) * Affine::translate((f64::from(r.x()), f64::from(r.y())));
@@ -127,8 +132,8 @@ fn pattern(cx: &mut Ctx, pat: &usvg::Pattern, t: Target) -> Option<Paint> {
     // One image inside the tile is used as it is; anything else is drawn into a tile image.
     let lone = lone_image(pat.root(), Affine::IDENTITY, 0).and_then(|(img, m)| {
         let bytes = match img.kind() {
-            usvg::ImageKind::PNG(b) | usvg::ImageKind::JPEG(b) | usvg::ImageKind::GIF(b) | usvg::ImageKind::WEBP(b) => b.clone(),
-            usvg::ImageKind::SVG(_) => return None,
+            svgtree::ImageKind::Png(b) | svgtree::ImageKind::Jpeg(b) | svgtree::ImageKind::Gif(b) | svgtree::ImageKind::WebP(b) => b.clone(),
+            _ => return None,
         };
         let s = img.size();
         let (iw, ih) = (f64::from(s.width()), f64::from(s.height()));
@@ -157,7 +162,7 @@ fn pattern(cx: &mut Ctx, pat: &usvg::Pattern, t: Target) -> Option<Paint> {
         let (w, h) = t.size;
         let same = |mode: ImageScaleMode| {
             let ts = figcraft_render::paint::image_transform(&ImagePaint { scale_mode: mode, ..ip.clone() }, iw, ih, w, h);
-            // The renderer's transform is rusty_raster's, not usvg's (tiny-skia-path's): same fields.
+            // The renderer's transform (rusty_raster's).
             let k = Affine::new([ts.sx, ts.ky, ts.kx, ts.sy, ts.tx, ts.ty].map(f64::from)).as_coeffs();
             m.as_coeffs().iter().zip(k).all(|(a, b)| (a - b).abs() <= 1e-3 * (1.0 + a.abs()))
         };
@@ -194,11 +199,11 @@ fn pattern(cx: &mut Ctx, pat: &usvg::Pattern, t: Target) -> Option<Paint> {
 
 /// The only thing under `g` when that's a raster image (through plain groups), with its transform
 /// (composed from the groups' own transforms: see [`unstale`]).
-fn lone_image(g: &usvg::Group, m: Affine, depth: usize) -> Option<(&usvg::Image, Affine)> {
+fn lone_image(g: &svgtree::Group, m: Affine, depth: usize) -> Option<(&svgtree::Image, Affine)> {
     match g.children() {
-        [usvg::Node::Image(i)] if i.is_visible() => Some((i.as_ref(), m)),
-        [usvg::Node::Group(sub)]
-            if depth < 16 && sub.opacity().get() >= 1.0 && sub.clip_path().is_none() && sub.mask().is_none() && sub.filters().is_empty() =>
+        [svgtree::Node::Image(i)] if i.is_visible() => Some((i.as_ref(), m)),
+        [svgtree::Node::Group(sub)]
+            if depth < 16 && sub.opacity() >= 1.0 && sub.clip_path().is_none() && sub.mask().is_none() && sub.filters().is_empty() =>
         {
             lone_image(sub, m * xf(sub.transform()), depth + 1)
         }
@@ -206,21 +211,36 @@ fn lone_image(g: &usvg::Group, m: Affine, depth: usize) -> Option<(&usvg::Image,
     }
 }
 
-/// A pattern's content and the transform its absolute transforms miss. usvg wraps the content of
+/// Node `n`'s transform to the root of its tree; an image has none of its own, so it is that of
+/// the group `parent` placing it (usvg's `Image::abs_transform`).
+fn node_abs(n: &svgtree::Node, parent: &svgtree::Group) -> Affine {
+    match n {
+        svgtree::Node::Group(g) => xf(g.abs_transform()),
+        svgtree::Node::Path(p) => xf(p.abs_transform()),
+        svgtree::Node::Text(t) => xf(t.abs_transform),
+        _ => xf(parent.abs_transform()),
+    }
+}
+
+/// A pattern's content and the transform its absolute transforms miss. usvg wrapped the content of
 /// a pattern in bounding-box or view box units in a group carrying that scale after the fact,
-/// without updating the absolute transforms beneath: unwrap such groups into the transform.
-fn unstale(root: &usvg::Group) -> (&usvg::Group, Affine) {
+/// without updating the absolute transforms beneath: unwrap such groups into the transform (a tree
+/// whose absolute transforms are up to date is left as it is).
+pub(crate) fn unstale(root: &svgtree::Group) -> (&svgtree::Group, Affine) {
     let near = |a: Affine, b: Affine| a.as_coeffs().iter().zip(b.as_coeffs()).all(|(x, y)| (x - y).abs() <= 1e-4 * (1.0 + x.abs()));
     let (mut g, mut base) = (root, Affine::IDENTITY);
     for _ in 0..4 {
-        let [usvg::Node::Group(w)] = g.children() else { break };
+        let [svgtree::Node::Group(w)] = g.children() else { break };
         let t = xf(w.transform());
         let stale = match w.children().first() {
-            Some(usvg::Node::Group(c)) => near(xf(c.abs_transform()), xf(c.transform())),
-            Some(c) => near(xf(c.abs_transform()), Affine::IDENTITY),
+            Some(svgtree::Node::Group(c)) => near(xf(c.abs_transform()), xf(c.transform())),
+            Some(c) => near(node_abs(c, w), Affine::IDENTITY),
             None => false,
         };
-        if t == Affine::IDENTITY || !stale || !near(xf(w.abs_transform()), t) {
+        // usvg gave the wrapper its own scale as its absolute transform; rusty_svgtree leaves the
+        // root's (identity), as stale as the rest.
+        let wa = xf(w.abs_transform());
+        if t == Affine::IDENTITY || !stale || !(near(wa, t) || near(wa, Affine::IDENTITY)) {
             break;
         }
         base *= t;
@@ -229,22 +249,28 @@ fn unstale(root: &usvg::Group) -> (&usvg::Group, Affine) {
     (g, base)
 }
 
+/// FNV-1a of `pat`'s whole content (its debug form: rect, transform, every node and paint).
+fn pattern_key(pat: &svgtree::Pattern) -> u64 {
+    format!("{pat:?}").bytes().fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
+}
+
 /// A pattern tile drawn into an image: the image's hash, its size and its pixels → pattern space
 /// transform.
 pub(crate) type Tile = (String, f64, f64, Affine);
 
 /// Draws pattern `pat`'s tile into an image (at twice its size on the page, at most [`MAX_TILE`]
 /// a side), once per pattern and scale in an import: other uses get the same tile.
-fn render_tile(cx: &mut Ctx, pat: &usvg::Pattern, tile: Affine) -> Option<Tile> {
+fn render_tile(cx: &mut Ctx, pat: &svgtree::Pattern, tile: Affine) -> Option<Tile> {
     if cx.pattern_depth >= 2 {
         return None;
     }
     let r = pat.rect();
     let (rw, rh) = (f64::from(r.width()), f64::from(r.height()));
     let k = (length_scale(tile) * 2.0).max(0.01).min(MAX_TILE / rw.max(rh));
-    // The tile depends only on the pattern and the scale; the tree outlives the import, so its
-    // address names the pattern (ids repeat across embedded documents).
-    let key = (std::ptr::from_ref(pat), k.to_bits());
+    // The tile depends only on the pattern and the scale. rusty_svgtree gives every use of a
+    // pattern its own copy, so the pattern is named by its content (ids repeat across embedded
+    // documents, and two patterns alike draw alike).
+    let key = (pattern_key(pat), k.to_bits());
     if let Some(t) = cx.tiles.get(&key) {
         return t.clone();
     }
@@ -254,7 +280,7 @@ fn render_tile(cx: &mut Ctx, pat: &usvg::Pattern, tile: Affine) -> Option<Tile> 
 }
 
 /// [`render_tile`]'s drawing at scale `k`, its layers counted in the import's layer budget.
-fn draw_tile(cx: &mut Ctx, pat: &usvg::Pattern, k: f64) -> Option<Tile> {
+fn draw_tile(cx: &mut Ctx, pat: &svgtree::Pattern, k: f64) -> Option<Tile> {
     let r = pat.rect();
     let (rw, rh) = (f64::from(r.width()), f64::from(r.height()));
     let (pw, ph) = ((rw * k).ceil().max(1.0), (rh * k).ceil().max(1.0));

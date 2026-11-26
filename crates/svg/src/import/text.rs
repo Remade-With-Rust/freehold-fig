@@ -4,18 +4,23 @@
 //! first baseline sits on the SVG's `y` and its anchor (start, middle, end) on `x`, with the font
 //! the SVG names when it's installed (else the first installed of its fallbacks or generic family).
 //!
-//! usvg lays text out before handing it over and drops what it can't lay out, so one face from
-//! FigCraft's font database stands in for every family while parsing; FigCraft then lays the text
-//! out with the real fonts. Text on one path comes in as text on a path; text on several paths,
-//! with per-glyph rotation or vertical comes in as outlines.
+//! rusty_svgtree keeps text in the tree whether or not it can lay it out (usvg dropped what it
+//! couldn't), but lays it out only with fonts, and its outlines and boxes come from that layout. So,
+//! as with usvg, one face from FigCraft's font database stands in for every family while parsing;
+//! FigCraft then lays the text out with the real fonts. Text on one path comes in as text on a path;
+//! text on several paths, with per-glyph rotation or vertical comes in as outlines (rusty_svgtree's
+//! layout with the stand-in face).
 
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use figcraft_doc::{LetterSpacing, LineHeight, Node, NodeId, NodeKind, StyleRun, TextAlignH, TextCase, TextData, TextDecoration, TextStyle};
 use figcraft_geom::{Affine, Point};
 use figcraft_text::fontdb::FontBytes;
-use usvg::{FontFamily, TextAnchor};
+use rusty_svgtree as svgtree;
+use rusty_svgtree::text::{
+    FontFamily, FontId, FontMetrics, FontProvider, FontStyle, FontVariation, GlyphData, ShapeRequest, ShapedGlyph, TextAnchor,
+};
 
 use super::paint::{Target, paint};
 use super::shape::place;
@@ -36,27 +41,50 @@ impl Fonts {
     }
 }
 
-struct Shared(Arc<Vec<u8>>);
+/// One face for every font an SVG asks for, and no fallback: what Fig's usvg font resolver did.
+#[derive(Debug)]
+struct StandIn(svgtree::Fonts);
 
-impl AsRef<[u8]> for Shared {
-    fn as_ref(&self) -> &[u8] {
-        self.0.as_slice()
+impl FontProvider for StandIn {
+    fn select(&self, _font: &svgtree::text::Font) -> Option<FontId> {
+        // Ids are positions in the font list: the first face of the one font file.
+        (!self.0.is_empty()).then_some(FontId(0))
+    }
+    fn fallback(&self, _c: char, _used: &[FontId]) -> Option<FontId> {
+        None
+    }
+    fn metrics(&self, font: FontId, variations: &[FontVariation]) -> Option<FontMetrics> {
+        self.0.metrics(font, variations)
+    }
+    fn shape(&self, font: FontId, request: &ShapeRequest) -> Vec<ShapedGlyph> {
+        self.0.shape(font, request)
+    }
+    fn glyph(&self, font: FontId, glyph: u32, variations: &[FontVariation], optical_size: Option<f32>) -> Option<GlyphData> {
+        self.0.glyph(font, glyph, variations, optical_size)
     }
 }
 
-/// Let usvg parse text: one face stands in for every family (see the module docs).
-pub(crate) fn prepare(o: &mut usvg::Options) {
-    let Some(face) = figcraft_text::fontdb::find_face("Inter", "Regular") else { return };
-    let source = match &face.bytes {
-        FontBytes::Static(b) => usvg::fontdb::Source::Binary(Arc::new(*b)),
-        FontBytes::Shared(v) => usvg::fontdb::Source::Binary(Arc::new(Shared(v.clone()))),
+/// The stand-in face (FigCraft's Inter), loaded once; `None` while Inter isn't installed.
+fn stand_in() -> Option<Arc<StandIn>> {
+    static LOADED: OnceLock<Arc<StandIn>> = OnceLock::new();
+    if let Some(s) = LOADED.get() {
+        return Some(s.clone());
+    }
+    let face = figcraft_text::fontdb::find_face("Inter", "Regular")?;
+    let bytes = match &face.bytes {
+        FontBytes::Static(b) => b.to_vec(),
+        FontBytes::Shared(v) => v.to_vec(),
     };
-    let mut db = usvg::fontdb::Database::new();
-    db.load_font_source(source);
-    o.fontdb = Arc::new(db);
+    let mut fonts = svgtree::Fonts::new();
+    fonts.load_font_data(bytes);
+    Some(LOADED.get_or_init(|| Arc::new(StandIn(fonts))).clone())
+}
+
+/// Let rusty_svgtree lay text out: one face stands in for every family (see the module docs).
+pub(crate) fn prepare(o: &mut svgtree::Options) {
+    let Some(face) = stand_in() else { return };
+    o.fonts = Some(face);
     o.font_family = "serif".into();
-    o.font_resolver.select_font = Box::new(|_, db| db.faces().next().map(|f| f.id));
-    o.font_resolver.select_fallback = Box::new(|_, _, _| None);
 }
 
 /// Installed stand-ins for the generic families, best first.
@@ -114,25 +142,25 @@ fn style_name(weight: u16, italic: bool) -> String {
     }
 }
 
-fn span_style(s: &usvg::TextSpan, scale: f64, fonts: &Fonts) -> TextStyle {
-    let font = s.font();
-    let deco = s.decoration();
+fn span_style(s: &svgtree::text::TextSpan, scale: f64, fonts: &Fonts) -> TextStyle {
+    let font = &s.font;
+    let deco = &s.decoration;
     TextStyle {
-        font_family: family(font.families(), fonts),
-        font_style: style_name(font.weight(), font.style() != usvg::FontStyle::Normal),
-        font_size: f64::from(s.font_size().get()) * scale,
+        font_family: family(&font.families, fonts),
+        font_style: style_name(font.weight, font.style != FontStyle::Normal),
+        font_size: f64::from(s.font_size) * scale,
         letter_spacing: {
-            let v = f64::from(s.letter_spacing()) * scale;
+            let v = f64::from(s.letter_spacing) * scale;
             if v == 0.0 { LetterSpacing::default() } else { LetterSpacing::Pixels(v) }
         },
-        decoration: if deco.underline().is_some() {
+        decoration: if deco.underline.is_some() {
             TextDecoration::Underline
-        } else if deco.line_through().is_some() {
+        } else if deco.line_through.is_some() {
             TextDecoration::Strikethrough
         } else {
             TextDecoration::None
         },
-        case: if s.small_caps() { TextCase::SmallCaps } else { TextCase::Original },
+        case: if s.small_caps { TextCase::SmallCaps } else { TextCase::Original },
         ..TextStyle::default()
     }
 }
@@ -143,7 +171,7 @@ struct Line<'a> {
     y: f64,
     anchor: TextAnchor,
     text: String,
-    spans: Vec<(usize, usize, &'a usvg::TextSpan, TextStyle)>,
+    spans: Vec<(usize, usize, &'a svgtree::text::TextSpan, TextStyle)>,
 }
 
 impl Line<'_> {
@@ -161,20 +189,23 @@ fn anchor_k(a: TextAnchor) -> f64 {
     }
 }
 
-pub(crate) fn text(cx: &mut Ctx, t: &usvg::Text, parent: NodeId, base: Affine, depth: usize) {
-    let world = base * xf(t.abs_transform());
+pub(crate) fn text(cx: &mut Ctx, t: &svgtree::text::Text, parent: NodeId, base: Affine, depth: usize) {
+    let world = base * xf(t.abs_transform);
     if !finite(world) {
         return;
     }
-    let along_path = t.chunks().iter().any(|c| matches!(c.text_flow(), usvg::TextFlow::Path(_)));
-    let plain = !t.rotate().iter().any(|r| *r != 0.0) && t.writing_mode() != usvg::WritingMode::TopToBottom;
+    let along_path = t.chunks.iter().any(|c| matches!(c.text_flow, svgtree::text::TextFlow::Path(_)));
+    let plain = !t.rotate.iter().any(|r| *r != 0.0) && t.writing_mode != svgtree::text::WritingMode::TopToBottom;
     if along_path && plain && on_path(cx, t, world, parent) {
         return;
     }
     if along_path || !plain {
         cx.note("text on a path, vertical or with rotated glyphs came in as outlines");
-        if let Some(id) = cx.group(parent, &layer_name(t.id(), "Text"), true) {
-            children(cx, t.flattened(), id, base, depth + 1);
+        // Laid out with the stand-in face; without it (no Inter) there are no outlines.
+        if let Some(flat) = t.flattened()
+            && let Some(id) = cx.group(parent, &layer_name(&t.id, "Text"), true)
+        {
+            children(cx, flat, id, base, depth + 1);
             finish(cx, id);
         }
         return;
@@ -187,22 +218,22 @@ pub(crate) fn text(cx: &mut Ctx, t: &usvg::Text, parent: NodeId, base: Affine, d
     let fonts = cx.fonts.get_or_insert_with(Fonts::load);
     let mut lines: Vec<Line> = Vec::new();
     let (mut pen_x, mut pen_y, mut char_at) = (0.0, 0.0, 0usize);
-    let chunks = t.chunks();
+    let chunks = &t.chunks;
     for (i, chunk) in chunks.iter().enumerate() {
-        let text = chunk.text();
+        let text = chunk.text.as_str();
         let count = text.chars().count();
         let d = |v: &[f32]| f64::from(v.get(char_at).copied().unwrap_or(0.0));
-        let x = chunk.x().map_or(pen_x, f64::from) + d(t.dx());
-        let y = chunk.y().map_or(pen_y, f64::from) + d(t.dy());
+        let x = chunk.x.map_or(pen_x, f64::from) + d(t.dx.as_slice());
+        let y = chunk.y.map_or(pen_y, f64::from) + d(t.dy.as_slice());
         char_at += count;
         let ci = |b: usize| text.get(..b).map_or(count, |p| p.chars().count());
-        let spans: Vec<_> = chunk.spans().iter().map(|sp| (ci(sp.start()), ci(sp.end()), sp, span_style(sp, s, fonts))).collect();
+        let spans: Vec<_> = chunk.spans.iter().map(|sp| (ci(sp.start), ci(sp.end), sp, span_style(sp, s, fonts))).collect();
         if spans.is_empty() {
             continue;
         }
-        let line = Line { x, y, anchor: chunk.anchor(), text: text.to_string(), spans };
+        let line = Line { x, y, anchor: chunk.anchor, text: text.to_string(), spans };
         // The next chunk without its own x continues where this one ends.
-        if chunks.get(i + 1).is_some_and(|c| c.x().is_none()) {
+        if chunks.get(i + 1).is_some_and(|c| c.x.is_none()) {
             let width = figcraft_text::layout(&text_data(std::slice::from_ref(&line), s), None, None).width / s;
             pen_x = x + (1.0 - anchor_k(line.anchor)) * width;
         }
@@ -254,23 +285,23 @@ fn text_data(lines: &[Line], s: f64) -> TextData {
 
 /// Text on one path (a single `<textPath>`) as a text layer on that path; false when the text
 /// isn't one chunk on one path.
-fn on_path(cx: &mut Ctx, t: &usvg::Text, world: Affine, parent: NodeId) -> bool {
-    let [chunk] = t.chunks() else { return false };
-    let usvg::TextFlow::Path(tp) = chunk.text_flow() else { return false };
-    let path = super::to_bez(tp.path());
+fn on_path(cx: &mut Ctx, t: &svgtree::text::Text, world: Affine, parent: NodeId) -> bool {
+    let [chunk] = t.chunks.as_slice() else { return false };
+    let svgtree::text::TextFlow::Path(tp) = &chunk.text_flow else { return false };
+    let path = super::to_bez(&tp.path);
     let bb = figcraft_geom::Shape::bounding_box(&path);
     let Some(len) = figcraft_geom::measure::polylines(&path).and_then(|l| l.first().map(|l| l.length())).filter(|l| *l > 1e-9) else { return false };
     let fonts = cx.fonts.get_or_insert_with(Fonts::load);
-    let text = chunk.text();
+    let text = chunk.text.as_str();
     let count = text.chars().count();
     let ci = |b: usize| text.get(..b).map_or(count, |p| p.chars().count());
-    let spans: Vec<_> = chunk.spans().iter().map(|sp| (ci(sp.start()), ci(sp.end()), sp, span_style(sp, 1.0, fonts))).collect();
-    let line = Line { x: 0.0, y: 0.0, anchor: chunk.anchor(), text: text.to_string(), spans };
+    let spans: Vec<_> = chunk.spans.iter().map(|sp| (ci(sp.start), ci(sp.end), sp, span_style(sp, 1.0, fonts))).collect();
+    let line = Line { x: 0.0, y: 0.0, anchor: chunk.anchor, text: text.to_string(), spans };
     let mut td = text_data(std::slice::from_ref(&line), 1.0);
     td.align_h = align(line.anchor);
     let mut local = path.clone();
     local.apply_affine(Affine::translate((-bb.x0, -bb.y0)));
-    td.path = Some(Box::new(figcraft_doc::TextPath { start: f64::from(tp.start_offset()) / len, ..figcraft_doc::TextPath::new(&local) }));
+    td.path = Some(Box::new(figcraft_doc::TextPath { start: f64::from(tp.start_offset) / len, ..figcraft_doc::TextPath::new(&local) }));
     let transform = world * Affine::translate((bb.x0, bb.y0));
     add_layer(
         cx,
@@ -288,7 +319,7 @@ fn align(a: TextAnchor) -> TextAlignH {
 }
 
 /// The text layer for `block` (lines sharing an anchor, x and pitch).
-fn layer(cx: &mut Ctx, t: &usvg::Text, block: &[Line], m: Affine, s: f64, world: Affine, parent: NodeId) {
+fn layer(cx: &mut Ctx, t: &svgtree::text::Text, block: &[Line], m: Affine, s: f64, world: Affine, parent: NodeId) {
     let Some(first) = block.first() else { return };
     let mut td = text_data(block, s);
     td.align_h = align(first.anchor);
@@ -301,7 +332,7 @@ fn layer(cx: &mut Ctx, t: &usvg::Text, block: &[Line], m: Affine, s: f64, world:
 }
 
 struct TextLayer<'text, 'block, 'span> {
-    source: &'text usvg::Text,
+    source: &'text svgtree::text::Text,
     block: &'block [Line<'span>],
     data: TextData,
     transform: Affine,
@@ -316,15 +347,15 @@ struct TextLayer<'text, 'block, 'span> {
 fn add_layer(cx: &mut Ctx, layer: TextLayer<'_, '_, '_>) {
     let TextLayer { source: t, block, data: mut td, transform, size: (w, h), world, scale: s, parent } = layer;
     let Some(first) = block.first() else { return };
-    let spans: Vec<&usvg::TextSpan> = block.iter().flat_map(|l| l.spans.iter().map(|sp| sp.2)).collect();
-    if spans.iter().all(|sp| !sp.is_visible()) {
+    let spans: Vec<&svgtree::text::TextSpan> = block.iter().flat_map(|l| l.spans.iter().map(|sp| sp.2)).collect();
+    if spans.iter().all(|sp| !sp.visible) {
         return;
     }
     let target = Target { to_node: transform.inverse() * world, size: (w, h) };
     let mut fills = Vec::with_capacity(spans.len());
     for sp in &spans {
         let f: Vec<figcraft_color::Paint> =
-            if sp.is_visible() { sp.fill().and_then(|f| paint(cx, f.paint(), f.opacity().get(), target)).into_iter().collect() } else { Vec::new() };
+            if sp.visible { sp.fill.as_ref().and_then(|f| paint(cx, f.paint(), f.opacity(), target)).into_iter().collect() } else { Vec::new() };
         fills.push(f);
     }
     let base_fill = fills.first().cloned().unwrap_or_default();
@@ -334,12 +365,12 @@ fn add_layer(cx: &mut Ctx, layer: TextLayer<'_, '_, '_>) {
         }
     }
     td.normalize();
-    let name = if t.id().is_empty() { first.text.chars().take(64).collect() } else { layer_name(t.id(), "Text") };
+    let name = if t.id.is_empty() { first.text.chars().take(64).collect() } else { layer_name(&t.id, "Text") };
     let mut n = Node::new(cx.doc.alloc_id(), NodeKind::Text(td), name, w, h);
     n.transform = transform;
     n.fills = base_fill;
-    if let Some(st) = spans.first().and_then(|sp| sp.stroke()) {
-        n.strokes = paint(cx, st.paint(), st.opacity().get(), target).into_iter().collect();
+    if let Some(st) = spans.first().and_then(|sp| sp.stroke.as_ref()) {
+        n.strokes = paint(cx, st.paint(), st.opacity(), target).into_iter().collect();
         n.stroke = super::stroke_props(st, s);
     }
     cx.add(n, parent);

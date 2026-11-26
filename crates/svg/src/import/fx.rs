@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use figcraft_color::{BlendMode, Color};
 use figcraft_doc::{Blur, Effect, EffectKind, Shadow};
 use figcraft_geom::{Affine, Vec2};
-use usvg::filter::{ColorMatrixKind, CompositeOperator, Input, Kind, MorphologyOperator};
+use rusty_svgtree::filter::{ColorMatrixKind, CompositeOperator, Input, Kind, MorphologyOperator};
 
 use super::paint::color;
 use super::shape::length_scale;
@@ -78,7 +78,7 @@ fn stack(bottom: Img, top: Img) -> Img {
 
 /// The effects `filters` amount to on a layer whose user space maps to the page by `world`; `None`
 /// when one of them can't be expressed as effects.
-pub(crate) fn effects(filters: &[std::sync::Arc<usvg::filter::Filter>], world: Affine) -> Option<Vec<Effect>> {
+pub(crate) fn effects(filters: &[std::sync::Arc<rusty_svgtree::filter::Filter>], world: Affine) -> Option<Vec<Effect>> {
     let mut out = Vec::new();
     for f in filters {
         out.extend(filter(f, world)?);
@@ -86,10 +86,10 @@ pub(crate) fn effects(filters: &[std::sync::Arc<usvg::filter::Filter>], world: A
     Some(out)
 }
 
-fn filter(f: &usvg::filter::Filter, world: Affine) -> Option<Vec<Effect>> {
+fn filter(f: &rusty_svgtree::filter::Filter, world: Affine) -> Option<Vec<Effect>> {
     let mut results: HashMap<&str, Img> = HashMap::new();
     let mut last = Img::Layer(0.0);
-    for p in f.primitives().iter().take(64) {
+    for p in f.primitives.iter().take(64) {
         let get = |i: &Input| -> Option<Img> {
             match i {
                 Input::SourceGraphic => Some(Img::Layer(0.0)),
@@ -97,8 +97,8 @@ fn filter(f: &usvg::filter::Filter, world: Affine) -> Option<Vec<Effect>> {
                 Input::Reference(r) => results.get(r.as_str()).cloned(),
             }
         };
-        let img = primitive(p.kind(), &get)?;
-        results.insert(p.result(), img.clone());
+        let img = primitive(&p.kind, &get)?;
+        results.insert(p.result.as_str(), img.clone());
         last = img;
     }
     to_effects(last, world)
@@ -106,15 +106,15 @@ fn filter(f: &usvg::filter::Filter, world: Affine) -> Option<Vec<Effect>> {
 
 fn primitive(k: &Kind, get: &dyn Fn(&Input) -> Option<Img>) -> Option<Img> {
     Some(match k {
-        Kind::Offset(o) => match get(o.input())? {
-            Img::Shadow(s) => Img::Shadow(Sh { dx: s.dx + f64::from(o.dx()), dy: s.dy + f64::from(o.dy()), ..s }),
-            Img::Layer(b) if o.dx() == 0.0 && o.dy() == 0.0 => Img::Layer(b),
+        Kind::Offset(o) => match get(&o.input)? {
+            Img::Shadow(s) => Img::Shadow(Sh { dx: s.dx + f64::from(o.dx), dy: s.dy + f64::from(o.dy), ..s }),
+            Img::Layer(b) if o.dx == 0.0 && o.dy == 0.0 => Img::Layer(b),
             Img::Clear => Img::Clear,
             _ => return None,
         },
         Kind::GaussianBlur(g) => {
-            let sigma = (f64::from(g.std_dev_x().get()) + f64::from(g.std_dev_y().get())) / 2.0;
-            match get(g.input())? {
+            let sigma = (f64::from(g.std_dev_x) + f64::from(g.std_dev_y)) / 2.0;
+            match get(&g.input)? {
                 Img::Shadow(s) => Img::Shadow(Sh { sigma: s.sigma.hypot(sigma), ..s }),
                 Img::Layer(b) => Img::Layer(b.hypot(sigma)),
                 Img::Clear => Img::Clear,
@@ -122,19 +122,19 @@ fn primitive(k: &Kind, get: &dyn Fn(&Input) -> Option<Img>) -> Option<Img> {
             }
         }
         Kind::Flood(fl) => {
-            let a = fl.opacity().get();
-            if a <= 0.0 { Img::Clear } else { Img::Flood(color(fl.color(), a)) }
+            let a = fl.opacity;
+            if a <= 0.0 { Img::Clear } else { Img::Flood(color(fl.color, a)) }
         }
-        Kind::Morphology(m) => match get(m.input())? {
+        Kind::Morphology(m) => match get(&m.input)? {
             Img::Shadow(s) if s.sigma == 0.0 && s.spread == 0.0 && !s.inner && !s.inverted => {
-                let r = (f64::from(m.radius_x().get()) + f64::from(m.radius_y().get())) / 2.0;
-                Img::Shadow(Sh { spread: if m.operator() == MorphologyOperator::Dilate { r } else { -r }, ..s })
+                let r = (f64::from(m.radius_x) + f64::from(m.radius_y)) / 2.0;
+                Img::Shadow(Sh { spread: if m.operator == MorphologyOperator::Dilate { r } else { -r }, ..s })
             }
             _ => return None,
         },
         Kind::ColorMatrix(cm) => {
-            let ColorMatrixKind::Matrix(v) = cm.kind() else { return None };
-            let s = match get(cm.input())? {
+            let ColorMatrixKind::Matrix(v) = &cm.kind else { return None };
+            let s = match get(&cm.input)? {
                 Img::Shadow(s) => s,
                 Img::Layer(0.0) => Sh::alpha(),
                 // A tint of the blurred layer: a shadow cast from it.
@@ -143,25 +143,25 @@ fn primitive(k: &Kind, get: &dyn Fn(&Input) -> Option<Img>) -> Option<Img> {
             };
             tint(v, s)?
         }
-        Kind::Composite(c) => composite(get(c.input1())?, get(c.input2())?, c.operator())?,
+        Kind::Composite(c) => composite(get(&c.input1)?, get(&c.input2)?, c.operator)?,
         Kind::Merge(m) => {
             let mut v = Vec::new();
-            for i in m.inputs() {
+            for i in &m.inputs {
                 v.extend(get(i)?.into_layers());
             }
             Img::Stack(v)
         }
         Kind::Blend(b) => {
-            let (top, bottom) = (get(b.input1())?, get(b.input2())?);
-            match b.mode() {
-                usvg::BlendMode::Normal => stack(bottom, top),
+            let (top, bottom) = (get(&b.input1)?, get(&b.input2)?);
+            match b.mode {
+                rusty_svgtree::rusty_raster::BlendMode::SourceOver => stack(bottom, top),
                 _ => return None,
             }
         }
         Kind::DropShadow(d) => {
-            let sigma = (f64::from(d.std_dev_x().get()) + f64::from(d.std_dev_y().get())) / 2.0;
-            let s = Sh { dx: f64::from(d.dx()), dy: f64::from(d.dy()), sigma, color: color(d.color(), d.opacity().get()), ..Sh::alpha() };
-            match get(d.input())? {
+            let sigma = (f64::from(d.std_dev_x) + f64::from(d.std_dev_y)) / 2.0;
+            let s = Sh { dx: f64::from(d.dx), dy: f64::from(d.dy), sigma, color: color(d.color, d.opacity), ..Sh::alpha() };
+            match get(&d.input)? {
                 Img::Layer(b) => stack(Img::Shadow(s), Img::Layer(b)),
                 _ => return None,
             }

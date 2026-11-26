@@ -13,7 +13,7 @@
 //! mode), background blur and glass from a render of what lies under the layer among the exported
 //! layers, and layers with texture or a progressive layer blur whole.
 //!
-//! Import (via usvg) turns an SVG file into an editable frame: groups, shapes, text, gradients,
+//! Import (via rusty_svgtree) turns an SVG file into an editable frame: groups, shapes, text, gradients,
 //! masks and effects (see [`import_svg_with_notes`]).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 

@@ -1,6 +1,6 @@
 //! Which family an SVG's `font-family` list gives a text layer.
 
-use usvg::FontFamily;
+use rusty_svgtree::text::FontFamily;
 
 use super::{Fonts, family};
 

@@ -417,7 +417,7 @@ fn text_becomes_text_layers() {
     let (d, f) = imported("text");
     let texts: Vec<&figcraft_doc::Node> = d.subtree(f).into_iter().filter_map(|i| d.node(i)).filter(|n| n.kind.text().is_some()).collect();
     if figcraft_text::fontdb::find_face("Inter", "Regular").is_none() {
-        // Without any font usvg can't lay text out (CI without fonts).
+        // Without FigCraft's fonts the families and sizes asserted below differ (CI without fonts).
         return;
     }
     assert_eq!(texts.len(), 5, "{:?}", texts.iter().map(|t| &t.name).collect::<Vec<_>>());

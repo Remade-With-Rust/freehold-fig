@@ -1,4 +1,4 @@
-//! CSS colour functions usvg doesn't read, resolved before it parses the document (it would paint
+//! CSS colour functions rusty_svgtree (like usvg) doesn't read, resolved before it parses the document (it would paint
 //! them black, or leave the stroke out): `color()` in `srgb` or `display-p3`, converted to the
 //! document's profile, and `color-mix()` in `srgb`, `oklab` or `oklch`, evaluated here. Each call
 //! in a colour attribute, a `style` attribute or a `<style>` sheet becomes a hex or `rgba()` colour.
@@ -30,14 +30,14 @@ const COLOR_ATTRS: [&str; 8] = ["fill", "stroke", "stop-color", "flood-color", "
 /// A colour read from a call, with why it is only an approximation; or why it can't be read.
 type Eval = Result<(Color, Option<&'static str>), &'static str>;
 
-/// `data` with its `color()` and `color-mix()` calls replaced by colours usvg reads, and notes on
+/// `data` with its `color()` and `color-mix()` calls replaced by colours rusty_svgtree reads, and notes on
 /// those it read only approximately or not at all; `None` when there are none (or `data` isn't
 /// UTF-8 XML).
 pub(crate) fn resolve(data: &[u8], profile: ColorProfile) -> Option<(Vec<u8>, Vec<String>)> {
     find_call(data, 0)?;
     let text = std::str::from_utf8(data).ok()?;
-    let opt = usvg::roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
-    let xml = usvg::roxmltree::Document::parse_with_options(text, opt).ok()?;
+    let opt = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let xml = roxmltree::Document::parse_with_options(text, opt).ok()?;
     let mut edits: Vec<(Range<usize>, String)> = Vec::new();
     let mut notes = Vec::new();
     for range in color_ranges(&xml) {
@@ -65,7 +65,7 @@ pub(crate) fn resolve(data: &[u8], profile: ColorProfile) -> Option<(Vec<u8>, Ve
 
 /// Where colours can be: the values of colour and `style` attributes and the text of `<style>`
 /// elements (byte ranges in the document).
-fn color_ranges(xml: &usvg::roxmltree::Document) -> Vec<Range<usize>> {
+fn color_ranges(xml: &roxmltree::Document) -> Vec<Range<usize>> {
     let mut out = Vec::new();
     for n in xml.descendants().filter(|n| n.is_element()) {
         out.extend(n.attributes().filter(|a| COLOR_ATTRS.contains(&a.name())).map(|a| a.range_value()));

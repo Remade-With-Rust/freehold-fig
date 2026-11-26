@@ -14,7 +14,7 @@ fn svg(defs: &str, body: &str) -> String {
 /// What importing `data` with `spent` layers of the budget already used leaves behind: the tiles
 /// drawn, the layers counted and the notes.
 fn walk(data: &str, spent: usize) -> (usize, usize, Vec<String>) {
-    let tree = usvg::Tree::from_data(data.as_bytes(), &usvg::Options::default()).unwrap();
+    let tree = rusty_svgtree::Tree::from_data(data.as_bytes(), &rusty_svgtree::Options::default()).unwrap();
     let mut d = Document::new("tiles");
     let page = d.first_page().unwrap();
     let frame = d.create(page, NodeKind::Frame, "f", 0.0, 0.0, 100.0, 100.0).unwrap();

@@ -139,3 +139,24 @@ fn a_refused_embedded_bomb_uses_up_the_budget_for_the_images_after_it() {
     let empty = layers(svg("").as_bytes(), limits).unwrap();
     assert_eq!(layers(&data, limits).unwrap(), empty, "the first bomb spends the allowance; nothing after it unpacks");
 }
+
+/// The budgets are applied before rusty_svgtree sees the document, by writing each embedded
+/// document back as a plain data URI: every way usvg's resolver took one still imports it.
+#[test]
+fn embedded_documents_written_every_way_the_resolver_read_still_import() {
+    let inner = svg(r##"<rect id="dot" width="10" height="10" fill="red"/>"##);
+    let escaped: String = inner.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect();
+    let b64 = base64::engine::general_purpose::STANDARD.encode(inner.as_bytes());
+    let empty = layers(svg("").as_bytes(), Limits::default()).unwrap();
+    for href in [
+        format!("data:image/svg+xml,{escaped}"),
+        format!("data:image/svg+xml;base64,{b64}"),
+        format!("data:image/svg+xml;base64,{}", base64::engine::general_purpose::STANDARD.encode(gzip(inner.as_bytes()))),
+        format!("data:text/plain;base64,{b64}"),
+        format!("data:;base64,{b64}"),
+        format!("data:image/svg+xml;base64,{}", b64.trim_end_matches('=')),
+    ] {
+        let data = svg(&format!(r##"<image width="10" height="10" xlink:href="{href}"/>"##));
+        assert!(layers(data.as_bytes(), Limits::default()).unwrap() > empty, "{href:.48}");
+    }
+}

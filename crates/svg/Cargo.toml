@@ -3,7 +3,7 @@ name = "figcraft-svg"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "FigCraft SVG export (shapes, gradients, images, strokes, effects as filters, text as outlines) and import (via usvg)"
+description = "FigCraft SVG export (shapes, gradients, images, strokes, effects as filters, text as outlines) and import (via rusty_svgtree)"
 
 [lints]
 workspace = true
@@ -15,7 +15,10 @@ figcraft-doc = { workspace = true }
 figcraft-render = { workspace = true }
 figcraft-text = { workspace = true }
 figcraft-pathops = { workspace = true }
-usvg = { workspace = true }
+rusty_svgtree = { workspace = true }
+# The importer's own reads of the XML (nesting, CSS colour functions, embedded documents), as
+# before through usvg's re-export; already in the lock for figcraft-vectordrawable.
+roxmltree = "0.21"
 base64 = { workspace = true }
 flate2 = { workspace = true }
 thiserror = { workspace = true }

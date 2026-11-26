@@ -99,7 +99,12 @@ rusty_webp = "0.1.3"
 # acknowledgement the IJG licence asks for. 0.4.14: it recovers damaged files and lists what it
 # repaired; figcraft-picture keeps opening or refusing each as 0.4.8 did (`jpeg_repairs_kept`).
 rusty_jpeg = "0.4.14"
-usvg = "0.48"
+# Remade With Rust: SVG import parses with rusty_svgtree (in place of usvg); Fig turns the tree into
+# layers and draws them itself. `raster-images` sizes embedded pictures from their headers (house
+# codecs); `fonts` lays SVG text out with the one stand-in face (crates/svg/src/import/text.rs), so
+# text on several paths, vertical and rotated text still come in as outlines; `svgz` is off, as the
+# importer unpacks SVGZ and embedded documents itself, within its budgets (import/budget.rs).
+rusty_svgtree = { version = "0.2.0", default-features = false, features = ["raster-images", "fonts"] }
 krilla = "0.8"
 skrifa = "0.47"
 harfrust = "0.13"

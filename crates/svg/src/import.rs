@@ -1,5 +1,5 @@
-//! SVG import: usvg's normalised tree (CSS, `<use>`, units, inheritance and the like resolved) →
-//! an editable frame.
+//! SVG import: rusty_svgtree's normalised tree (CSS, `<use>`, units, inheritance and the like
+//! resolved, in the shape of usvg's, which it replaces) → an editable frame.
 //!
 //! - Groups keep their `id` as their name and stay groups; the wrappers SVG needs for a transform,
 //!   opacity or filter on a single element merge into that element.
@@ -45,6 +45,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use figcraft_color::{BlendMode, ImageScaleMode, Paint};
 use figcraft_doc::{Document, Effect, MaskType, Node, NodeId, NodeKind, StrokeAlign, StrokeCap, StrokeJoin, VectorNetwork, WindingRule};
 use figcraft_geom::{Affine, BezPath, Point, Rect, Shape};
+use rusty_svgtree as svgtree;
+use rusty_svgtree::rusty_raster;
 
 use paint::Target;
 use shape::{Prim, length_scale, place};
@@ -65,13 +67,13 @@ pub struct Imported {
     pub notes: Vec<String>,
 }
 
-pub(crate) fn xf(t: usvg::Transform) -> Affine {
+pub(crate) fn xf(t: rusty_raster::Transform) -> Affine {
     Affine::new([f64::from(t.sx), f64::from(t.ky), f64::from(t.kx), f64::from(t.sy), f64::from(t.tx), f64::from(t.ty)])
 }
 
-pub(crate) fn to_bez(p: &usvg::tiny_skia_path::Path) -> BezPath {
-    use usvg::tiny_skia_path::PathSegment::*;
-    let pt = |p: usvg::tiny_skia_path::Point| (f64::from(p.x), f64::from(p.y));
+pub(crate) fn to_bez(p: &rusty_raster::Path) -> BezPath {
+    use rusty_raster::PathSegment::*;
+    let pt = |p: rusty_raster::Point| (f64::from(p.x), f64::from(p.y));
     let mut b = BezPath::new();
     for s in p.segments() {
         match s {
@@ -102,10 +104,12 @@ pub(crate) struct Ctx<'a> {
     /// Patterns being drawn into tile images (inside one another).
     pattern_depth: usize,
     /// Tiles drawn so far, by pattern and scale (see [`paint`]'s `render_tile`).
-    tiles: HashMap<(*const usvg::Pattern, u64), Option<paint::Tile>>,
+    tiles: HashMap<(u64, u64), Option<paint::Tile>>,
     /// The document image key of each embedded image's bytes already added, so an image a
     /// pattern paints on many shapes is hashed once, not once per shape.
     image_keys: HashMap<*const Vec<u8>, String>,
+    /// Images whose `id` already named the group placing them (see [`slice_image`]).
+    named_by_group: HashSet<*const svgtree::Image>,
 }
 
 impl<'a> Ctx<'a> {
@@ -119,6 +123,7 @@ impl<'a> Ctx<'a> {
             pattern_depth: 0,
             tiles: HashMap::new(),
             image_keys: HashMap::new(),
+            named_by_group: HashSet::new(),
         }
     }
 
@@ -187,10 +192,12 @@ pub(crate) fn layer_name(id: &str, fallback: &str) -> String {
     out
 }
 
-fn blend(b: usvg::BlendMode) -> Option<BlendMode> {
-    use usvg::BlendMode as B;
+/// The `mix-blend-mode` (rusty_raster's blend modes; SVG reaches only `SourceOver`, its `normal`,
+/// and the separable and non-separable modes).
+fn blend(b: rusty_raster::BlendMode) -> Option<BlendMode> {
+    use rusty_raster::BlendMode as B;
     Some(match b {
-        B::Normal => return None,
+        B::SourceOver => return None,
         B::Multiply => BlendMode::Multiply,
         B::Screen => BlendMode::Screen,
         B::Overlay => BlendMode::Overlay,
@@ -206,11 +213,60 @@ fn blend(b: usvg::BlendMode) -> Option<BlendMode> {
         B::Saturation => BlendMode::Saturation,
         B::Color => BlendMode::Color,
         B::Luminosity => BlendMode::Luminosity,
+        // Porter-Duff operators: no `mix-blend-mode` is one.
+        _ => return None,
     })
 }
 
+/// The `id` an image layer takes: its own, unless the group placing it took it.
+fn image_id<'a>(cx: &Ctx, img: &svgtree::Image, node: &'a svgtree::Node) -> &'a str {
+    if cx.named_by_group.contains(&std::ptr::from_ref(img)) { "" } else { node.id() }
+}
+
+/// An `<image id>` drawn with `preserveAspectRatio="… slice"`: rusty_svgtree gives the id to the
+/// image, inside an unnamed group placing it, inside an unnamed group clipping it; usvg gave it
+/// to the clipping group. Returns the image node, whose id names the clipping group as before.
+fn slice_image(g: &svgtree::Group) -> Option<&svgtree::Node> {
+    if !g.id().is_empty() || g.clip_path().is_none() || g.mask().is_some() || !g.filters().is_empty() {
+        return None;
+    }
+    let [svgtree::Node::Group(place)] = g.children() else { return None };
+    let [n @ svgtree::Node::Image(_)] = place.children() else { return None };
+    let plain = place.id().is_empty() && place.clip_path().is_none() && place.mask().is_none() && place.filters().is_empty();
+    (plain && !n.id().is_empty()).then_some(n)
+}
+
+/// `<image>` arrives as a group placing it; the id is on the group (usvg) or on the image
+/// (rusty_svgtree): the image layer takes whichever there is. `false` when `g` is anything else.
+fn placed_image(cx: &mut Ctx, g: &svgtree::Group, parent: NodeId, base: Affine, depth: usize) -> bool {
+    let [n @ svgtree::Node::Image(img)] = g.children() else { return false };
+    let plain = g.clip_path().is_none()
+        && g.mask().is_none()
+        && g.filters().is_empty()
+        && g.opacity() >= 1.0
+        && g.blend_mode() == rusty_raster::BlendMode::SourceOver;
+    if !plain || !(n.id().is_empty() || g.id().is_empty()) {
+        return false;
+    }
+    let id = if g.id().is_empty() { image_id(cx, img, n) } else { g.id() };
+    image(cx, img, id, g.abs_transform(), parent, base, depth + 1);
+    true
+}
+
+/// The id that names group `g`'s layer: its own, or a sliced image's (see [`slice_image`]), which
+/// the image layer then doesn't repeat.
+fn group_id<'g>(cx: &mut Ctx, g: &'g svgtree::Group) -> &'g str {
+    match slice_image(g) {
+        Some(n @ svgtree::Node::Image(img)) => {
+            cx.named_by_group.insert(std::ptr::from_ref(img.as_ref()));
+            n.id()
+        }
+        _ => g.id(),
+    }
+}
+
 /// Convert `g`'s children into `parent`; `base` maps `g`'s tree into the frame.
-pub(crate) fn children(cx: &mut Ctx, g: &usvg::Group, parent: NodeId, base: Affine, depth: usize) {
+pub(crate) fn children(cx: &mut Ctx, g: &svgtree::Group, parent: NodeId, base: Affine, depth: usize) {
     if depth > MAX_DEPTH {
         cx.note(format!("layers nested more than {MAX_DEPTH} deep were left out"));
         return;
@@ -221,40 +277,37 @@ pub(crate) fn children(cx: &mut Ctx, g: &usvg::Group, parent: NodeId, base: Affi
             return;
         }
         match child {
-            usvg::Node::Group(sub) => group(cx, sub, parent, base, depth + 1),
-            usvg::Node::Path(p) => path(cx, p, parent, base),
-            usvg::Node::Image(img) => image(cx, img, img.id(), parent, base, depth + 1),
-            usvg::Node::Text(t) => text::text(cx, t, parent, base, depth + 1),
+            svgtree::Node::Group(sub) => group(cx, sub, parent, base, depth + 1),
+            svgtree::Node::Path(p) => path(cx, p, parent, base),
+            // An image has no transform of its own: the group around it places it.
+            svgtree::Node::Image(img) => {
+                let id = image_id(cx, img, child);
+                image(cx, img, id, g.abs_transform(), parent, base, depth + 1);
+            }
+            svgtree::Node::Text(t) => text::text(cx, t, parent, base, depth + 1),
+            _ => {}
         }
     }
 }
 
-fn group(cx: &mut Ctx, g: &usvg::Group, parent: NodeId, base: Affine, depth: usize) {
+fn group(cx: &mut Ctx, g: &svgtree::Group, parent: NodeId, base: Affine, depth: usize) {
     let world = base * xf(g.abs_transform());
     if depth > MAX_DEPTH || !finite(world) {
         return;
     }
-    if g.mask().is_some_and(|m| !m.root().has_children()) {
+    if g.mask().is_some_and(|m| m.root().children().is_empty()) {
         // An empty mask hides everything.
         return;
     }
-    // `<image id>` arrives as a group (placing it) named by the id around an unnamed image.
-    if let [usvg::Node::Image(img)] = g.children()
-        && img.id().is_empty()
-        && g.clip_path().is_none()
-        && g.mask().is_none()
-        && g.filters().is_empty()
-        && g.opacity().get() >= 1.0
-        && g.blend_mode() == usvg::BlendMode::Normal
-    {
-        image(cx, img, g.id(), parent, base, depth + 1);
+    if placed_image(cx, g, parent, base, depth) {
         return;
     }
+    let own_id = group_id(cx, g);
     let effects: Vec<Effect> = if g.filters().is_empty() {
         Vec::new()
     } else {
         fx::effects(g.filters(), world).unwrap_or_else(|| {
-            let ids: Vec<&str> = g.filters().iter().map(|f| f.id()).collect();
+            let ids: Vec<&str> = g.filters().iter().map(|f| f.id.as_str()).collect();
             cx.note(format!("filter {} isn't a shadow or blur: the layer is drawn without it", ids.join(", ")));
             Vec::new()
         })
@@ -262,10 +315,10 @@ fn group(cx: &mut Ctx, g: &usvg::Group, parent: NodeId, base: Affine, depth: usi
     let clip = g.clip_path().filter(|c| !g.filters().is_empty() || !clip_is_noop(c, g, base));
     let mask = g.mask();
     let masked = clip.is_some() || mask.is_some();
-    let name = layer_name(g.id(), if masked { "Mask group" } else { "Group" });
-    let Some(outer) = cx.group(parent, &name, g.id().is_empty()) else { return };
+    let name = layer_name(own_id, if masked { "Mask group" } else { "Group" });
+    let Some(outer) = cx.group(parent, &name, own_id.is_empty()) else { return };
     if let Some(n) = cx.doc.node_mut(outer) {
-        n.opacity = g.opacity().get();
+        n.opacity = g.opacity();
         n.blend = if let Some(b) = blend(g.blend_mode()) {
             b
         } else if g.isolate() {
@@ -287,7 +340,7 @@ fn group(cx: &mut Ctx, g: &usvg::Group, parent: NodeId, base: Affine, depth: usi
         }
     }
     if let Some(m) = mask {
-        let kind = if m.kind() == usvg::MaskType::Alpha { MaskType::Alpha } else { MaskType::Luminance };
+        let kind = if m.kind() == rusty_raster::MaskType::Alpha { MaskType::Alpha } else { MaskType::Luminance };
         mask_layer(cx, m.root(), inner, world, kind, depth);
         if m.mask().is_some() {
             cx.note("a mask masked by another masks by the first only");
@@ -309,19 +362,22 @@ fn group(cx: &mut Ctx, g: &usvg::Group, parent: NodeId, base: Affine, depth: usi
 }
 
 /// A clip path or mask's content as the mask layer at the bottom of `parent`.
-fn mask_layer(cx: &mut Ctx, root: &usvg::Group, parent: NodeId, base: Affine, kind: MaskType, depth: usize) {
+fn mask_layer(cx: &mut Ctx, root: &svgtree::Group, parent: NodeId, base: Affine, kind: MaskType, depth: usize) {
     let Some(id) = cx.group(parent, if kind == MaskType::Vector { "Clip path" } else { "Mask" }, true) else { return };
     if let Some(n) = cx.doc.node_mut(id) {
         n.is_mask = true;
         n.mask_type = kind;
     }
-    children(cx, root, id, base, depth + 1);
+    // A mask in bounding-box content units wraps its content in a group carrying the box's
+    // transform; rusty_svgtree leaves the absolute transforms beneath without it (usvg set them).
+    let (content, extra) = paint::unstale(root);
+    children(cx, content, id, base * extra, depth + 1);
     finish(cx, id);
 }
 
 /// Whether clip path `c` on `g` clips nothing: one rectangle, upright, around all of `g`'s content.
-fn clip_is_noop(c: &usvg::ClipPath, g: &usvg::Group, base: Affine) -> bool {
-    let [usvg::Node::Path(p)] = c.root().children() else { return false };
+fn clip_is_noop(c: &svgtree::ClipPath, g: &svgtree::Group, base: Affine) -> bool {
+    let [svgtree::Node::Path(p)] = c.root().children() else { return false };
     if c.clip_path().is_some() {
         return false;
     }
@@ -332,9 +388,11 @@ fn clip_is_noop(c: &usvg::ClipPath, g: &usvg::Group, base: Affine) -> bool {
         return false;
     }
     let clip = figcraft_geom::transform_rect_bbox(cw, rect).inflate(0.01, 0.01);
-    let r = g.abs_stroke_bounding_box();
-    let content =
-        figcraft_geom::transform_rect_bbox(base, Rect::new(f64::from(r.left()), f64::from(r.top()), f64::from(r.right()), f64::from(r.bottom())));
+    // The content's box on the canvas (usvg's `abs_stroke_bounding_box`: an empty box at the
+    // origin when there is nothing).
+    let r = g.stroke_bounding_box().and_then(|r| r.transform(g.abs_transform()));
+    let (l, t, rr, bb) = r.map_or((0.0, 0.0, 0.0, 0.0), |r| (f64::from(r.left()), f64::from(r.top()), f64::from(r.right()), f64::from(r.bottom())));
+    let content = figcraft_geom::transform_rect_bbox(base, Rect::new(l, t, rr, bb));
     clip.contains(Point::new(content.x0, content.y0)) && clip.contains(Point::new(content.x1, content.y1))
 }
 
@@ -389,7 +447,7 @@ fn merge_into_child(cx: &mut Ctx, id: NodeId, child: NodeId) -> bool {
     true
 }
 
-fn path(cx: &mut Ctx, p: &usvg::Path, parent: NodeId, base: Affine) {
+fn path(cx: &mut Ctx, p: &svgtree::Path, parent: NodeId, base: Affine) {
     let world = base * xf(p.abs_transform());
     if !p.is_visible() || !finite(world) {
         return;
@@ -407,7 +465,7 @@ fn path(cx: &mut Ctx, p: &usvg::Path, parent: NodeId, base: Affine) {
                 return;
             }
             path.apply_affine(Affine::translate((-bb.x0, -bb.y0)));
-            let rule = if fill.is_some_and(|f| f.rule() == usvg::FillRule::EvenOdd) { WindingRule::EvenOdd } else { WindingRule::NonZero };
+            let rule = if fill.is_some_and(|f| f.rule() == rusty_raster::FillRule::EvenOdd) { WindingRule::EvenOdd } else { WindingRule::NonZero };
             let vector = |path: &BezPath, filled: bool| {
                 let mut network = VectorNetwork::from_path(path);
                 for r in &mut network.regions {
@@ -430,7 +488,7 @@ fn path(cx: &mut Ctx, p: &usvg::Path, parent: NodeId, base: Affine) {
                     Node::new(cx.doc.alloc_id(), vector(&closed, true), format!("{} fill", layer_name(p.id(), "Vector")), bb.width(), bb.height());
                 let stroke_only = Node::new(cx.doc.alloc_id(), vector(&snapped, false), layer_name(p.id(), "Vector"), bb.width(), bb.height());
                 let mut layers = [paint_path(cx, p, fill_only, at, world, true, false), paint_path(cx, p, stroke_only, at, world, false, true)];
-                if p.paint_order() == usvg::PaintOrder::StrokeAndFill {
+                if p.paint_order() == svgtree::PaintOrder::StrokeAndFill {
                     layers.reverse();
                 }
                 for n in layers {
@@ -454,16 +512,16 @@ fn path(cx: &mut Ctx, p: &usvg::Path, parent: NodeId, base: Affine) {
 }
 
 /// Layer `n` of path `p` placed at `transform`, with the path's fill and / or stroke.
-fn paint_path(cx: &mut Ctx, p: &usvg::Path, mut n: Node, transform: Affine, world: Affine, with_fill: bool, with_stroke: bool) -> Node {
+fn paint_path(cx: &mut Ctx, p: &svgtree::Path, mut n: Node, transform: Affine, world: Affine, with_fill: bool, with_stroke: bool) -> Node {
     n.transform = transform;
     let target = Target { to_node: transform.inverse() * world, size: (n.width, n.height) };
-    n.fills = p.fill().filter(|_| with_fill).and_then(|f| paint::paint(cx, f.paint(), f.opacity().get(), target)).into_iter().collect();
+    n.fills = p.fill().filter(|_| with_fill).and_then(|f| paint::paint(cx, f.paint(), f.opacity(), target)).into_iter().collect();
     n.strokes.clear();
     if let Some(s) = p.stroke().filter(|_| with_stroke) {
-        n.strokes = paint::paint(cx, s.paint(), s.opacity().get(), target).into_iter().collect();
+        n.strokes = paint::paint(cx, s.paint(), s.opacity(), target).into_iter().collect();
         n.stroke = stroke_props(s, length_scale(world));
         // A stroke painted under the fill shows only its outer half.
-        if p.paint_order() == usvg::PaintOrder::StrokeAndFill && !n.fills.is_empty() && figcraft_doc::geometry::is_closed(&n) {
+        if p.paint_order() == svgtree::PaintOrder::StrokeAndFill && !n.fills.is_empty() && figcraft_doc::geometry::is_closed(&n) {
             n.stroke.align = StrokeAlign::Outside;
             n.stroke.weight /= 2.0;
         }
@@ -544,11 +602,11 @@ fn primitive(prim: Prim, world: Affine) -> Option<(NodeKind, Affine, f64, f64, f
     }
 }
 
-pub(crate) fn stroke_props(s: &usvg::Stroke, k: f64) -> figcraft_doc::StrokeProps {
+pub(crate) fn stroke_props(s: &svgtree::Stroke, k: f64) -> figcraft_doc::StrokeProps {
     let cap = match s.linecap() {
-        usvg::LineCap::Round => StrokeCap::Round,
-        usvg::LineCap::Square => StrokeCap::Square,
-        usvg::LineCap::Butt => StrokeCap::None,
+        rusty_raster::LineCap::Round => StrokeCap::Round,
+        rusty_raster::LineCap::Square => StrokeCap::Square,
+        rusty_raster::LineCap::Butt => StrokeCap::None,
     };
     let mut dashes: Vec<f64> = s.dasharray().unwrap_or(&[]).iter().map(|v| f64::from(*v) * k).collect();
     if !dashes.is_empty() {
@@ -559,16 +617,16 @@ pub(crate) fn stroke_props(s: &usvg::Stroke, k: f64) -> figcraft_doc::StrokeProp
         }
     }
     figcraft_doc::StrokeProps {
-        weight: f64::from(s.width().get()) * k,
+        weight: f64::from(s.width()) * k,
         align: StrokeAlign::Center,
         cap_start: cap,
         cap_end: cap,
         join: match s.linejoin() {
-            usvg::LineJoin::Round => StrokeJoin::Round,
-            usvg::LineJoin::Bevel => StrokeJoin::Bevel,
+            rusty_raster::LineJoin::Round => StrokeJoin::Round,
+            rusty_raster::LineJoin::Bevel => StrokeJoin::Bevel,
             _ => StrokeJoin::Miter,
         },
-        miter_limit: f64::from(s.miterlimit().get()),
+        miter_limit: f64::from(s.miterlimit()),
         dashes,
         ..Default::default()
     }
@@ -609,14 +667,15 @@ pub(crate) fn dash_offset(dashes: &[f64], offset: f64, butt: bool) -> Option<Vec
     None
 }
 
-fn image(cx: &mut Ctx, img: &usvg::Image, id: &str, parent: NodeId, base: Affine, depth: usize) {
-    let world = base * xf(img.abs_transform());
+/// Image `img`, placed by `abs` (the group around it: usvg's `Image::abs_transform`).
+fn image(cx: &mut Ctx, img: &svgtree::Image, id: &str, abs: rusty_raster::Transform, parent: NodeId, base: Affine, depth: usize) {
+    let world = base * xf(abs);
     if !img.is_visible() || !finite(world) {
         return;
     }
     let bytes = match img.kind() {
-        usvg::ImageKind::PNG(b) | usvg::ImageKind::JPEG(b) | usvg::ImageKind::GIF(b) | usvg::ImageKind::WEBP(b) => b.clone(),
-        usvg::ImageKind::SVG(tree) => {
+        svgtree::ImageKind::Png(b) | svgtree::ImageKind::Jpeg(b) | svgtree::ImageKind::Gif(b) | svgtree::ImageKind::WebP(b) => b.clone(),
+        svgtree::ImageKind::Svg(tree) => {
             // A nested SVG document: imported in place.
             if let Some(g) = cx.group(parent, &layer_name(id, "Image"), id.is_empty()) {
                 children(cx, tree.root(), g, world, depth + 1);
@@ -624,6 +683,7 @@ fn image(cx: &mut Ctx, img: &usvg::Image, id: &str, parent: NodeId, base: Affine
             }
             return;
         }
+        _ => return,
     };
     let size = img.size();
     let (iw, ih) = (f64::from(size.width()), f64::from(size.height()));
@@ -632,9 +692,9 @@ fn image(cx: &mut Ctx, img: &usvg::Image, id: &str, parent: NodeId, base: Affine
     let mut n = Node::new(cx.doc.alloc_id(), NodeKind::Rectangle, layer_name(id, "Image"), w, h);
     n.transform = transform;
     let mut fill = Paint::image(hash, ImageScaleMode::Fill);
-    // usvg sizes the box to the picture (`meet` and `slice` are in the transform), so a box of
-    // another shape is `preserveAspectRatio="none"`: the picture stretched edge to edge. A Fill
-    // would keep its shape and crop it; a crop of the whole picture stretches it.
+    // rusty_svgtree (as usvg) sizes the box to the picture (`meet` and `slice` are in the
+    // transform), so a box of another shape is `preserveAspectRatio="none"`: the picture stretched
+    // edge to edge. A Fill would keep its shape and crop it; a crop of the whole picture stretches it.
     if (w * ih - h * iw).abs() > 1e-6 * (w * ih).max(h * iw)
         && let figcraft_color::PaintKind::Image(ip) = &mut fill.kind
     {
@@ -723,8 +783,8 @@ pub(crate) fn too_deep(data: &[u8]) -> bool {
         return true;
     }
     let Ok(text) = std::str::from_utf8(data) else { return false };
-    let opt = usvg::roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
-    let Ok(xml) = usvg::roxmltree::Document::parse_with_options(text, opt) else { return false };
+    let opt = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
+    let Ok(xml) = roxmltree::Document::parse_with_options(text, opt) else { return false };
     // Depth-first by sibling and parent links; the root is depth 0, each child one deeper.
     let (mut node, mut depth) = (xml.root(), 0usize);
     loop {
@@ -752,10 +812,13 @@ pub(crate) fn too_deep(data: &[u8]) -> bool {
     }
 }
 
-fn options(data: &[u8], limits: budget::Limits) -> usvg::Options<'static> {
-    // Only data URIs, within budgets: an opened or pasted SVG never pulls other files off the disk
-    // and never expands without limit.
-    let mut o = usvg::Options { image_href_resolver: budget::resolver(limits), ..Default::default() };
+fn options(data: &[u8]) -> svgtree::Options {
+    // rusty_svgtree reads only data URIs (an opened or pasted SVG never pulls other files off the
+    // disk), and embedded SVG documents reach it already within Fig's budgets (`budget::embedded`).
+    // Embedded pictures are only sized here, from their headers (Fig decodes them itself, with its
+    // own limits), so rusty_svgtree's cap on their pixels, which is for its renderer, is lifted:
+    // usvg kept a picture of any size.
+    let mut o = svgtree::Options { max_image_pixels: u64::MAX, ..Default::default() };
     if data.windows(4).any(|w| w == b"text") {
         text::prepare(&mut o);
     }
@@ -850,12 +913,14 @@ fn import_within(
     if too_deep(&data) {
         return Err(ImportError(format!("elements nested more than {MAX_NESTING} deep")));
     }
-    // usvg reads neither `color()` nor `color-mix()`: they are resolved first.
+    // rusty_svgtree (like usvg) reads neither `color()` nor `color-mix()`: they are resolved first.
     let (data, color_notes) = match css_color::resolve(&data, doc.color_profile) {
         Some(resolved) => resolved,
         None => (data, Vec::new()),
     };
-    let tree = usvg::Tree::from_data(&data, &options(&data, limits)).map_err(|e| ImportError(e.to_string()))?;
+    // Embedded SVG documents unpacked, checked and rewritten within the budgets, or dropped.
+    let data = budget::embedded(data, &limits);
+    let tree = svgtree::Tree::from_data(&data, &options(&data)).map_err(|e| ImportError(e.to_string()))?;
     let size = tree.size();
     let frame =
         doc.create(parent, NodeKind::Frame, name, x, y, f64::from(size.width()), f64::from(size.height())).map_err(|e| ImportError(e.to_string()))?;
