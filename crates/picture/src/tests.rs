@@ -296,7 +296,10 @@ fn damaged_jpeg_data_falls_back_to_image() {
     for at in (sos + 20..jpg.len() - 12).step_by(11) {
         let mut bad = jpg.clone();
         bad[at..at + 8].copy_from_slice(&[0xFF, 0, 0xFF, 0, 0xFF, 0, 0xFF, 0]);
-        let refused = matches!(rusty_jpeg::decode::Decoder::new(bad.as_slice()).decode(), Err(rusty_jpeg::decode::Error::Format(m)) if m == "failed to decode huffman code");
+        // rusty_jpeg 0.4.9 and later recover a bad code; strict mode refuses it as 0.4.8 did.
+        let mut strict = rusty_jpeg::decode::Decoder::new(bad.as_slice());
+        strict.set_strict(true);
+        let refused = matches!(strict.decode(), Err(rusty_jpeg::decode::Error::Format(m)) if m == "failed to decode huffman code");
         if refused && let Ok(theirs) = image::load_from_memory(&bad) {
             // What opens is image's own reading of the file.
             same(&load(&bad).unwrap(), &theirs);
@@ -304,6 +307,54 @@ fn damaged_jpeg_data_falls_back_to_image() {
         }
     }
     assert!(fell_back > 10, "only {fell_back} damaged files took the fallback");
+}
+
+/// `img` as a baseline JPEG from rusty_jpeg with a restart marker every `interval` MCUs.
+fn jpeg_with_restarts(img: &DynamicImage, interval: u16) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut enc = rusty_jpeg::encode::Encoder::new(&mut out, 90);
+    enc.set_restart_interval(interval);
+    enc.encode(img.as_bytes(), img.width() as u16, img.height() as u16, rusty_jpeg::encode::ColorType::Rgb).unwrap();
+    out
+}
+
+/// rusty_jpeg 0.4.9 and later decode a JPEG whose restart markers are out of sequence (and list the
+/// repair); rusty_jpeg 0.4.8 refused it, and so does Fig, as before.
+#[test]
+fn a_jpeg_with_restart_markers_out_of_sequence_is_refused_as_before() {
+    let img = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(64, 64)).to_rgb8());
+    let jpg = jpeg_with_restarts(&img, 2);
+    assert!(load(&jpg).is_ok());
+    let rst: Vec<usize> = jpg.windows(2).enumerate().filter(|(_, w)| w[0] == 0xFF && (0xD0..=0xD7).contains(&w[1])).map(|(i, _)| i).collect();
+    assert!(rst.len() >= 4, "{} restart markers", rst.len());
+    let mut bad = jpg.clone();
+    bad.swap(rst[1] + 1, rst[2] + 1);
+    let mut dec = rusty_jpeg::decode::Decoder::new(bad.as_slice());
+    assert!(dec.decode().is_ok(), "rusty_jpeg itself recovers it");
+    assert!(dec.warnings().contains(&rusty_jpeg::decode::Warning::RestartMarkerMismatch), "{:?}", dec.warnings());
+    assert!(load(&bad).is_err(), "Fig refuses it, as with rusty_jpeg 0.4.8");
+}
+
+/// Damage rusty_jpeg 0.4.8 read past still opens through rusty_jpeg: a segment cut short (here
+/// the data of one restart interval removed) and stray bytes before a marker.
+#[test]
+fn a_jpeg_with_a_short_segment_or_stray_bytes_still_opens() {
+    let img = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(64, 64)).to_rgb8());
+    let jpg = jpeg_with_restarts(&img, 2);
+    let rst: Vec<usize> = jpg.windows(2).enumerate().filter(|(_, w)| w[0] == 0xFF && (0xD0..=0xD7).contains(&w[1])).map(|(i, _)| i).collect();
+    // The entropy-coded data between the first two restart markers, gone: that segment ends early.
+    let mut short = jpg.clone();
+    short.drain(rst[0] + 2..rst[1]);
+    let mut dec = rusty_jpeg::decode::Decoder::new(short.as_slice());
+    assert!(dec.decode().is_ok());
+    assert!(dec.warnings().contains(&rusty_jpeg::decode::Warning::SegmentEndedEarly), "{:?}", dec.warnings());
+    let got = load(&short).unwrap();
+    assert_eq!((got.width(), got.height()), (64, 64));
+    // Garbage between the end of the scan and the end-of-image marker.
+    let mut stray = jpg.clone();
+    let end = stray.len() - 2;
+    stray.splice(end..end, [1u8, 2, 3, 4, 5, 6, 7, 8]);
+    same(&load(&stray).unwrap(), &load(&jpg).unwrap());
 }
 
 #[test]
