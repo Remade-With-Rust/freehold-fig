@@ -27,7 +27,7 @@ fn focused(h: &Harness, id: &str) -> bool {
 
 /// Joined through a server's link with `access`: the welcome and the document (a new tab).
 pub(crate) fn joined(h: &mut Harness, access: Access) {
-    h.app.session.execute("collab.join", &json!({"link": "figcraft://join?host=127.0.0.1:47900&file=f&token=AbCdEfGhIjKlMnOpQrStUv"})).unwrap();
+    h.app.session.execute("collab.join", &json!({"link": "freehold-fig://join?host=127.0.0.1:47900&file=f&token=AbCdEfGhIjKlMnOpQrStUv"})).unwrap();
     let mut server = Server::new(h.app.session.doc().unwrap().clone(), "", Limits::default());
     let ClientMsg::Hello(me) = Client::hello("f", "", "Ada", "") else { panic!("no hello") };
     let (id, outs) = server.join_as(me, access).unwrap();
@@ -127,8 +127,8 @@ fn a_server_open_to_the_public_takes_a_file_without_a_key() {
             server: "wss://figcraft.example.com/".into(),
             file: "f".into(),
             name: "Poster".into(),
-            edit: "figcraft://join?server=wss://figcraft.example.com/&file=f&token=EditEditEditEditEdit00".into(),
-            view: "figcraft://join?server=wss://figcraft.example.com/&file=f&token=ViewViewViewViewView00".into(),
+            edit: "freehold-fig://join?server=wss://figcraft.example.com/&file=f&token=EditEditEditEditEdit00".into(),
+            view: "freehold-fig://join?server=wss://figcraft.example.com/&file=f&token=ViewViewViewViewView00".into(),
             owner: Some(owner.into()),
             expires: Some(1_800_000_000),
         }),
@@ -154,8 +154,8 @@ fn a_published_file_shows_its_links() {
         server: "127.0.0.1:47900".into(),
         file: "f".into(),
         name: "Team".into(),
-        edit: "figcraft://join?host=127.0.0.1:47900&file=f&token=EditEditEditEditEdit00".into(),
-        view: "figcraft://join?host=127.0.0.1:47900&file=f&token=ViewViewViewViewView00".into(),
+        edit: "freehold-fig://join?host=127.0.0.1:47900&file=f&token=EditEditEditEditEdit00".into(),
+        view: "freehold-fig://join?host=127.0.0.1:47900&file=f&token=ViewViewViewViewView00".into(),
         owner: None,
         expires: None,
     });

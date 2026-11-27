@@ -20,7 +20,7 @@ use crate::store::{self, KEY, Store};
 pub const SERVER_JSON: &str = "server.json";
 
 pub const USAGE: &str = "\
-figcraft-server: FigCraft's collaboration server (files, share links, live sessions)
+figcraft-server: Freehold Fig's collaboration server (files, share links, live sessions)
 
 Usage:
   figcraft-server [serve] [--listen ADDR] [--data DIR] [--public-url URL] [--config FILE]
@@ -280,7 +280,7 @@ fn directory(cfg: &Config, req: PluginReq) -> Result<PluginReply, String> {
 
 fn plugins_table(entries: &[PluginEntry]) -> String {
     if entries.is_empty() {
-        return "No plugins yet (publish one with `figcraft-cli plugin publish FOLDER --server ws://host:port/?key=KEY`).\n".into();
+        return "No plugins yet (publish one with `freehold-fig-cli plugin publish FOLDER --server ws://host:port/?key=KEY`).\n".into();
     }
     let mut out =
         String::from("ID                                VERSIONS            NAME                  AUTHOR            ACCESS  SIZE       SHA-256\n");
@@ -346,7 +346,7 @@ fn key(cfg: &Config, rotate: bool) -> Result<String, String> {
     if rotate {
         out.push_str("A new server key: the old one no longer works.\n");
     }
-    let _ = writeln!(out, "Publish to this address (in FigCraft: File > Publish to server…):");
+    let _ = writeln!(out, "Publish to this address (in Freehold Fig: File > Publish to server…):");
     let _ = writeln!(out, "  {}?key={key}", public.url());
     let _ = writeln!(out, "Whoever has it can publish files and manage their links: share it only with people you trust.");
     if cfg.open_publish {
@@ -376,7 +376,7 @@ fn used(f: &FileRow) -> u64 {
 
 fn files_table(mut files: Vec<FileRow>, sort: Sort, now: u64) -> String {
     if files.is_empty() {
-        return "No files yet (publish one from FigCraft: File > Publish to server…).\n".into();
+        return "No files yet (publish one from Freehold Fig: File > Publish to server…).\n".into();
     }
     match sort {
         Sort::Id => {}

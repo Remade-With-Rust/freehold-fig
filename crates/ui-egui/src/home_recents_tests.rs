@@ -82,8 +82,8 @@ fn sorting_by_modified_created_and_name_either_way() {
     let files = || {
         vec![
             shown("/a/beta.fig", Some(300), Some(10)),
-            shown("/a/Alpha.figcraft", Some(100), Some(30)),
-            shown("/b/gone.figcraft", None, None),
+            shown("/a/Alpha.free-fig", Some(100), Some(30)),
+            shown("/b/gone.free-fig", None, None),
             shown("/a/charlie.svg", Some(200), None),
         ]
     };
@@ -164,11 +164,11 @@ fn files(name: &str) -> (PathBuf, Vec<String>) {
         path.to_string_lossy().into_owned()
     };
     let paths = vec![
-        write("pic.figcraft", figcraft_format::save_bytes(&doc(0.1), Some(&png(64, 32))).unwrap(), 3 * HOUR + 60),
-        write("empty.figcraft", figcraft_format::save_bytes(&doc(0.9), None).unwrap(), 2 * DAY + 60),
+        write("pic.free-fig", figcraft_format::save_bytes(&doc(0.1), Some(&png(64, 32))).unwrap(), 3 * HOUR + 60),
+        write("empty.free-fig", figcraft_format::save_bytes(&doc(0.9), None).unwrap(), 2 * DAY + 60),
         write("art.fig", figcraft_format::fig::export(&doc(0.2), Some(&png(20, 40))).unwrap().0, 0),
         write("icon.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec(), 5 * 60),
-        dir.join("gone.figcraft").to_string_lossy().into_owned(),
+        dir.join("gone.free-fig").to_string_lossy().into_owned(),
     ];
     (dir, paths)
 }
@@ -298,7 +298,7 @@ fn only_cards_in_view_read_their_pictures() {
     // Twelve files: the last rows are below the window.
     let bytes = std::fs::read(&paths[0]).unwrap();
     for i in 0..8 {
-        let p = dir.join(format!("more{i}.figcraft"));
+        let p = dir.join(format!("more{i}.free-fig"));
         std::fs::write(&p, &bytes).unwrap();
         paths.push(p.to_string_lossy().into_owned());
     }

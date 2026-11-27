@@ -14,6 +14,7 @@ mod automation;
 mod boards;
 mod canvas;
 pub mod catalog;
+pub mod control_auth;
 pub mod cmd;
 mod content;
 mod dev;
@@ -170,6 +171,8 @@ impl Default for Session {
 
 #[cfg(test)]
 mod a11y_keys_tests;
+#[cfg(test)]
+mod freehold_nothing_runs_tests;
 #[cfg(test)]
 mod agent_presence_tests;
 #[cfg(test)]

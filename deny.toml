@@ -1,0 +1,114 @@
+# Written by brandkit, from Deck's: upstream Fig has none.
+# cargo-deny policy (M0.4). Run with `cargo xtask deny`; part of `cargo xtask ci`.
+# Code dependencies follow the same rule as assets (AGENTS.md): permissive licences only.
+# Copyleft (GPL, AGPL, LGPL) is never linked; such tools run only as external oracle processes.
+
+[graph]
+all-features = true
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    # rusty_jpeg: "(MIT OR Apache-2.0) AND IJG". The IJG licence requires an attribution line, which
+    # is in NOTICE.
+    "IJG",
+]
+
+# MPL-2.0, file-level copyleft, linked by upstream Fig, unmodified. NOTICE says where their source is. Named
+# exceptions: no other MPL crate gets in.
+#   imbl and imbl-sized-chunks: the document model's persistent maps (figcraft-doc), at the core of Fig.
+#   option-ext: through dirs, which craft-settings uses to find the settings folder.
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "imbl"
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "imbl-sized-chunks"
+
+[[licenses.exceptions]]
+allow = ["MPL-2.0"]
+crate = "option-ext"
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# craft-libs comes from the Freehold branch by path, desktop and CLI alike.
+# rusty_json_turbo (Remade With Rust): the serde_json fork patched in for the whole graph.
+allow-git = [
+    # The reviewed egui 0.37 and winit 0.30.13 fork revisions (immutable pins in Cargo.toml).
+    "https://github.com/storytold/egui",
+    "https://github.com/storytold/winit",
+    "https://github.com/Remade-With-Rust/rusty_json_turbo",
+    # craft-web-host, for the web build only (apps/figcraft-web), at the revision upstream pins. Not
+    # in the desktop app or the CLI; the web bridge is out of this round.
+    "https://github.com/storytold/craft-libs",
+]
+
+[advisories]
+yanked = "warn"
+ignore = [
+    # zvariant, zbus_names and zvariant_derive are unmaintained (no vulnerability, and no fixed
+    # release to move to). They reach the tree as the D-Bus stack behind `accesskit_unix` ->
+    # `atspi`, which is Linux accessibility only, 
+    # Revisit when the accesskit/zbus chain moves to a maintained successor.
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; Linux a11y stack via accesskit_unix" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; Linux a11y stack via accesskit_unix" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; Linux a11y stack via accesskit_unix" },
+    # zip 2: all four are in ZipArchive::extract and ZipStreamReader::extract. Fig's format crate reads
+    # entries into memory and writes archives; nothing extracts (a `forbid` on `.extract(` guards it).
+    { id = "RUSTSEC-2026-0367", reason = "zip extract only, never called" },
+    { id = "RUSTSEC-2026-0368", reason = "zip extract only, never called" },
+    { id = "RUSTSEC-2026-0369", reason = "zip extract only, never called" },
+    { id = "RUSTSEC-2026-0429", reason = "zip extract only, never called" },
+    # Published after -1 (found by -2's check): -0545 is in zip's AES decryption, which Fig's zip is built
+    # without (features: deflate only); -0548 is in ZipStreamReader / read_zipfile_from_stream, which Fig
+    # never uses. Both are guarded by `forbid` rules in tools/figcraft.toml.
+    { id = "RUSTSEC-2026-0545", reason = "zip AES only; Fig's zip has no aes-crypto feature" },
+    { id = "RUSTSEC-2026-0548", reason = "zip ZipStreamReader only; never used" },
+    # chrono is unmaintained (RUSTSEC-2026-0543, published after -1): no flaw reported and no maintained
+    # release to move to. It comes through craft-update and figcraft-collab, as in Deck, Sound and Material.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no flaw; craft-update, figcraft-collab" },
+    # rustybuzz and ttf-parser shape text for PDF export inside krilla (vendored in craft-libs). Unmaintained,
+    # no flaw reported; moving krilla off them is craft-libs work.
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz unmaintained, no flaw; krilla's PDF text shaping" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained, no flaw; through rustybuzz in krilla" },
+]
+
+# egui's default UI fonts (Ubuntu-Light, Hack, emoji-icon-font): font licences on the AGENTS.md
+# §1.2 allowlist, attributed in ATTRIBUTION.toml as dependency-bundled assets.
+[[licenses.exceptions]]
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
+
+
+# craft-update's TLS (ureq -> rustls-platform-verifier) carries this CA bundle, CDLA-Permissive-2.0 data.
+# The updater asks nobody in Freehold builds unless MATA names a release (craft-libs' Freehold seam).
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
+
+# The Mozilla CA list as data, CDLA-Permissive-2.0: TLS for the collaboration client (collab-net, only to a
+# server a person names) and ureq (craft-update, craft-font-store, both only on a person's request).
+[[licenses.exceptions]]
+crate = "webpki-roots"
+allow = ["CDLA-Permissive-2.0"]

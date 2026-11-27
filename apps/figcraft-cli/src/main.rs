@@ -156,7 +156,7 @@ fn publish_plugin(folder: &str, server: &str) -> CliResult<ExitCode> {
 fn mcp(attach: Option<&str>, timeout: Option<u64>, roots: Option<figcraft_engine::file_access::Roots>) -> CliResult<ExitCode> {
     let backend: Box<dyn figcraft_mcp::Backend> = match attach {
         Some(addr) => {
-            let no_app = |e: std::io::Error| format!("can't reach the FigCraft app at {addr}: {e} (start it with `figcraft --control PORT`)");
+            let no_app = |e: std::io::Error| format!("can't reach the Freehold Fig app at {addr}: {e} (start it with `freehold-fig --control PORT`)");
             let b = figcraft_mcp::Attached::connect(addr).map_err(no_app)?;
             match timeout {
                 Some(secs) => Box::new(b.with_timeout(std::time::Duration::from_secs(secs)).map_err(no_app)?),
@@ -165,7 +165,7 @@ fn mcp(attach: Option<&str>, timeout: Option<u64>, roots: Option<figcraft_engine
         }
         None => Box::new(figcraft_mcp::Headless::new()),
     };
-    eprintln!("figcraft MCP server ({}) on stdio", backend.describe());
+    eprintln!("freehold-fig MCP server ({}) on stdio", backend.describe());
     if let Some(r) = &roots {
         eprintln!("file access confined to {}", r.to_json());
     }

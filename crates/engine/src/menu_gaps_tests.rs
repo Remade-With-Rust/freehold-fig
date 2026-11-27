@@ -11,14 +11,14 @@ use crate::params::id_of;
 fn open_recent_lists_opens_prunes_and_clears() {
     let dir = std::env::temp_dir().join(format!("figcraft-recent-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let a = dir.join("a.figcraft").to_string_lossy().to_string();
-    let b = dir.join("b.figcraft").to_string_lossy().to_string();
+    let a = dir.join("a.free-fig").to_string_lossy().to_string();
+    let b = dir.join("b.free-fig").to_string_lossy().to_string();
     let mut s = Session::new();
     s.execute("file.save", &json!({"path": a})).unwrap();
     s.execute("file.saveAs", &json!({"path": b})).unwrap();
     let list = s.execute("file.openRecent", &json!({})).unwrap();
     assert_eq!(list["files"][0]["path"], b.as_str(), "newest first");
-    assert_eq!(list["files"][1]["name"], "a.figcraft");
+    assert_eq!(list["files"][1]["name"], "a.free-fig");
     assert_eq!(list["files"][1]["exists"], true);
     // Opening one moves it to the top (an open file is switched to).
     s.execute("file.openRecent", &json!({"index": 1})).unwrap();
@@ -36,9 +36,9 @@ fn open_recent_lists_opens_prunes_and_clears() {
 #[test]
 fn one_recent_file_is_forgotten_and_nothing_opens() {
     let mut s = Session::empty();
-    s.prefs.recent_files = vec!["/tmp/a.figcraft".into(), "/tmp/b.fig".into(), "/tmp/c.svg".into()];
+    s.prefs.recent_files = vec!["/tmp/a.free-fig".into(), "/tmp/b.fig".into(), "/tmp/c.svg".into()];
     let list = s.execute("file.openRecent", &json!({"remove": "/tmp/b.fig"})).unwrap();
-    assert_eq!(s.prefs.recent_files, vec!["/tmp/a.figcraft".to_string(), "/tmp/c.svg".to_string()]);
+    assert_eq!(s.prefs.recent_files, vec!["/tmp/a.free-fig".to_string(), "/tmp/c.svg".to_string()]);
     assert_eq!(list["files"].as_array().map(Vec::len), Some(2), "the list as it is now");
     assert!(s.docs.is_empty(), "nothing opens");
     // A path that isn't in the list changes nothing.
@@ -52,11 +52,11 @@ fn recent_files_are_capped() {
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::new();
     for i in 0..MAX_RECENT + 3 {
-        let p = dir.join(format!("{i}.figcraft")).to_string_lossy().to_string();
+        let p = dir.join(format!("{i}.free-fig")).to_string_lossy().to_string();
         s.execute("file.saveAs", &json!({"path": p})).unwrap();
     }
     assert_eq!(s.prefs.recent_files.len(), MAX_RECENT);
-    assert!(s.prefs.recent_files[0].ends_with(&format!("{}.figcraft", MAX_RECENT + 2)));
+    assert!(s.prefs.recent_files[0].ends_with(&format!("{}.free-fig", MAX_RECENT + 2)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

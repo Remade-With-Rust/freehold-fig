@@ -4,8 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "FigCraft desktop app"
-default-run = "figcraft"
+description = "Freehold Fig desktop app"
+default-run = "freehold-fig"
+autobins = false
 
 [lints]
 workspace = true
@@ -18,6 +19,7 @@ figcraft-collab-net = { workspace = true }
 figcraft-format = { workspace = true }
 figcraft-text = { workspace = true }
 figcraft-picture = { workspace = true }
+getrandom = "0.3"
 # Shared decision of who draws the window frame on Linux (compositor vs. app), replacing the
 # bespoke Wayland xdg-decoration probe. See `[workspace.dependencies]`: pinned to the unmerged
 # craft-libs#217 branch and must be repointed to a merged `rev` before this PR is mergeable.
@@ -45,7 +47,7 @@ windows = { version = "0.62", default-features = false, features = ["UI_ViewMana
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
-# Finder double-clicks, Open With, Dock drops and `open -a FigCraft file.figcraft` arrive as a
+# Finder double-clicks, Open With, Dock drops and `open -a Freehold Fig file.figcraft` arrive as a
 # kAEOpenDocuments Apple event, which winit 0.30 doesn't handle. This crate (also used by GridCraft,
 # EffectCraft and PhotoCraft) registers the handler behind a safe API (Objective-C interop needs
 # unsafe, which the workspace forbids). Pinned exactly: review the diff before bumping.
@@ -69,3 +71,7 @@ winresource = "0.1"
 # Use vector window controls without a title-font renderer or embedded Cantarell. The compositor
 # probe that used to need raw-window-handle and wayland-client here now lives in craft-window.
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita-notitle"] }
+
+[[bin]]
+name = "freehold-fig"
+path = "src/main.rs"

@@ -48,7 +48,7 @@ pub struct Team {
 
 /// The link that opens `file` of the team list on `server` (no secret in it).
 pub fn team_link(server: &str, file: &str) -> String {
-    format!("figcraft://join?server={}&file={file}&team=1", plain_server(server))
+    format!("freehold-fig://join?server={}&file={file}&team=1", plain_server(server))
 }
 
 /// The same file in the server's browser build at `web`: the link rides in the address's fragment,

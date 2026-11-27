@@ -116,7 +116,7 @@ fn fig_export_survives_junk_params() {
         }
     }
     // A failed write leaves no temporary file behind.
-    assert!(!std::path::Path::new(".tmp-figcraft").exists());
+    assert!(!std::path::Path::new(".tmp-free-fig").exists());
     // An empty document exports too.
     let mut s = Session::new();
     assert!(s.execute("file.export", &json!({"format": "fig"})).is_ok());

@@ -1,6 +1,6 @@
 //! Host modes: a page that runs FigCraft (as an `<iframe>`, or in its own document) opens
 //! documents in it and stores what it saves instead of the browser downloading. The messages
-//! and the two transports are `craft-web-host`'s (storytold/craft-libs): the same contract as
+//! and the two transports are `craft-web-host`'s (craft-libs): the same contract as
 //! the other Craft apps' bridges. This module is FigCraft's part of it.
 //!
 //! - `?host=parent` (an `<iframe>`, such as a Nextcloud app) talks to the same-origin parent over
@@ -123,7 +123,7 @@ impl Bridge {
 fn deliver_open(opens: &OpenQueue, ctx: &egui::Context, host_file: &RefCell<Option<String>>, name: &str, data: &FileData) {
     let name = crate::hostmode::open_name(name);
     let FileData::Bytes(array) = data else {
-        log::warn!("host file {name} came as a File; FigCraft reads bytes only; not opened");
+        log::warn!("host file {name} came as a File; Freehold Fig reads bytes only; not opened");
         return;
     };
     if figcraft_ui_egui::browser_can_read(&name, data.size()).is_err() {

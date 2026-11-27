@@ -24,7 +24,9 @@ pub const DEFAULT_AGENT: &str = "AI agent";
 const MAX_AGENT_NAME: usize = 64;
 
 /// Links to a thread: `figcraft://comment/<id>`.
-const LINK_PREFIX: &str = "figcraft://comment/";
+const LINK_PREFIX: &str = "freehold-fig://comment/";
+/// The links the old app made. Still read, never written.
+const OLD_LINK_PREFIX: &str = "figcraft://comment/";
 
 /// Most threads one `comment.prompt` brief carries, the most bytes it takes, and the most
 /// characters of one message (comments can be long).
@@ -52,7 +54,7 @@ pub fn link(id: u64) -> String {
 /// The thread id in a link (or a bare id).
 pub fn parse_link(s: &str) -> Option<u64> {
     let s = s.trim();
-    let s = s.strip_prefix(LINK_PREFIX).unwrap_or(s).trim_end_matches('/');
+    let s = s.strip_prefix(LINK_PREFIX).or_else(|| s.strip_prefix(OLD_LINK_PREFIX)).unwrap_or(s).trim_end_matches('/');
     // Digits only: `u64::parse` would also accept a leading '+'.
     if !s.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -604,7 +606,7 @@ fn prompt_text(doc: &Document, path: Option<&str>, comments: &[&Comment]) -> (St
     let name = single_line(&raw_name);
     let path_text = single_line(&raw_path);
     let mut out = String::new();
-    let _ = writeln!(out, "# FigCraft feedback\n");
+    let _ = writeln!(out, "# Freehold Fig feedback\n");
     let _ = writeln!(out, "Document: {name}");
     let _ = writeln!(out, "Path: {path_text}");
     let _ = writeln!(out, "Threads: {}\n", comments.len());
@@ -615,7 +617,7 @@ fn prompt_text(doc: &Document, path: Option<&str>, comments: &[&Comment]) -> (St
         }
         return (out, header_truncated);
     }
-    let _ = writeln!(out, "Fix these comments in the FigCraft document. For each thread:");
+    let _ = writeln!(out, "Fix these comments in the Freehold Fig document. For each thread:");
     let _ = writeln!(out, "1. Inspect the anchored layer with get_node and the frame with screenshot.");
     let _ = writeln!(out, "2. Make the smallest change that answers the comment; put one thread's edits in one batch.");
     let _ = writeln!(
@@ -1006,10 +1008,10 @@ mod tests {
     #[test]
     fn parse_link_rejects_sign() {
         assert_eq!(super::parse_link("+5"), None);
-        assert_eq!(super::parse_link("figcraft://comment/+5"), None);
+        assert_eq!(super::parse_link("freehold-fig://comment/+5"), None);
         assert_eq!(super::parse_link(""), None);
         assert_eq!(super::parse_link("5"), Some(5));
-        assert_eq!(super::parse_link("figcraft://comment/5/"), Some(5));
+        assert_eq!(super::parse_link("freehold-fig://comment/5/"), Some(5));
     }
 
     #[test]
